@@ -1,0 +1,36 @@
+# Fly.io configuration for Agentyr.
+# Replace the app name below with your own unique name (or let
+# scripts/deploy-fly.sh create the app and pass --app).
+# Deploy with: ./scripts/deploy-fly.sh   (see README)
+
+app = "your-agentyr-app" # <-- placeholder: must be globally unique on Fly.io
+primary_region = "nrt" # Tokyo; change to a region near you (sin, iad, fra, ...)
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8787"
+  DATA_DIR = "/data"
+  # ADMIN_PASSWORD is set as a Fly secret by scripts/deploy-fly.sh,
+  # never write it here.
+
+[http_service]
+  internal_port = 8787
+  force_https = true
+  # Keep one machine always running: agents poll this tower on a schedule,
+  # so it must not sleep.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+# Persistent volume: SQLite database + file uploads live in /data and
+# survive redeploys. The volume itself is created by scripts/deploy-fly.sh
+# (fly volumes create agentyr_data --size 1) before the first deploy.
+[[mounts]]
+  source = "agentyr_data"
+  destination = "/data"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

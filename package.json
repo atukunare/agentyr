@@ -1,0 +1,12 @@
+{
+  "name": "agentyr",
+  "version": "0.1.0",
+  "description": "Agentyr — self-hostable control tower for your AI agents",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node scripts/smoke-test.mjs"
+  },
+  "license": "MIT"
+}

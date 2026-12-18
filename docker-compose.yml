@@ -1,0 +1,16 @@
+services:
+  agentyr:
+    build: .
+    ports:
+      - "8787:8787"
+    environment:
+      # Required. Pass it in the shell or put it in a .env file next to this
+      # file (see .env.example). Compose refuses to start without it.
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD (shell env or .env file) before starting}
+      PORT: "8787"
+      DATA_DIR: "/data"
+    volumes:
+      - agentyr-data:/data
+    restart: unless-stopped
+volumes:
+  agentyr-data:

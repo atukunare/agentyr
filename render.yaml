@@ -1,0 +1,32 @@
+# One-click deploy on Render:
+#   https://render.com/deploy?repo=https://github.com/atukunare/agentyr
+#
+# This blueprint is configured for REAL use: a paid Starter instance with a
+# 1 GB persistent disk mounted at /data, where the SQLite database and file
+# uploads live (DATA_DIR=/data). Data survives redeploys and restarts.
+#
+# WARNING about the free plan: free web services have an EPHEMERAL disk and
+# spin down when idle — all data (agents, threads, files) resets on every
+# redeploy/restart. Free is fine for a throwaway preview only. If you switch
+# plan to "free", remove the disk block below (free services cannot attach
+# disks) and expect data loss.
+services:
+  - type: web
+    name: agentyr
+    runtime: node
+    plan: starter
+    buildCommand: "true"
+    startCommand: "node server.js"
+    disk:
+      name: agentyr-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      # Asked during deploy; this becomes your admin password.
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DATA_DIR
+        value: /data
+      # PORT is provided by Render automatically; server.js reads it.

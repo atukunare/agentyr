@@ -59,13 +59,49 @@ CREATE TABLE IF NOT EXISTS wiki_tasks(
   id INTEGER PRIMARY KEY AUTOINCREMENT, agent_id INTEGER, memo TEXT DEFAULT '',
   status TEXT DEFAULT 'open', created_at TEXT DEFAULT (datetime('now')), done_at TEXT);
 CREATE TABLE IF NOT EXISTS wiki_task_docs(task_id INTEGER, doc_id INTEGER, PRIMARY KEY(task_id, doc_id));
+CREATE TABLE IF NOT EXISTS deliverables(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
+  kind TEXT DEFAULT 'other', body TEXT DEFAULT '', status TEXT DEFAULT 'unused',
+  project_id INTEGER, file_id INTEGER, source_ref TEXT DEFAULT '',
+  created_by TEXT, created_by_agent_id INTEGER,
+  created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')), used_at TEXT);
 CREATE TABLE IF NOT EXISTS files(
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, stored_name TEXT NOT NULL,
   mime TEXT DEFAULT 'application/octet-stream', size INTEGER DEFAULT 0, project_id INTEGER,
   uploaded_by TEXT, uploaded_by_agent_id INTEGER, created_at TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS features(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
+  version TEXT DEFAULT '1.0', description TEXT DEFAULT '', usage TEXT DEFAULT '',
+  example TEXT DEFAULT '', api_changes TEXT DEFAULT '', breaking INTEGER DEFAULT 0,
+  test_kind TEXT DEFAULT 'none', test_prompt TEXT DEFAULT '', test_expect TEXT DEFAULT '',
+  created_by TEXT DEFAULT 'admin', created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS feature_versions(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, feature_id INTEGER, version TEXT, changelog TEXT DEFAULT '',
+  breaking INTEGER DEFAULT 0, created_at TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS feature_acks(
+  feature_id INTEGER, agent_id INTEGER, acked_at TEXT, acked_version TEXT,
+  test_passed_at TEXT, test_passed_version TEXT,
+  PRIMARY KEY(feature_id, agent_id));
 `);
+// Migrations for DBs created before a column existed (old DBs keep working;
+// existing agents default skills_required=0 so nothing retroactively blocks).
+function addColumn(table, col, decl) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map(r => r.name);
+  if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${decl}`);
+}
+addColumn('agents', 'skills_required', 'INTEGER DEFAULT 0');
+addColumn('agents', 'archive_test_at', 'TEXT');
+addColumn('agents', 'magic_test_at', 'TEXT');
+addColumn('deliverables', 'is_test', 'INTEGER DEFAULT 0');
+addColumn('notices', 'feature_id', 'INTEGER');
 
-const CAPABILITIES = ['periodic', 'autoExecute', 'meeting', 'files'];
+// Lv.1-4 comes only from the original four capabilities. Archive/magic are
+// skill badges (declared at pairing, verified by a practice test or real use),
+// kept out of the level count so the Lv.1-4 meaning never changes.
+const LEVEL_CAPABILITIES = ['periodic', 'autoExecute', 'meeting', 'files'];
+const SKILL_CAPABILITIES = ['archive', 'magic'];
+const CAPABILITIES = [...LEVEL_CAPABILITIES, ...SKILL_CAPABILITIES];
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const nowIso = () => new Date().toISOString();
 const sessions = new Map(); // token -> {role, agentId, expires}
@@ -88,11 +124,30 @@ if (!getSetting('admin_name')) { setSetting('admin_name', 'Admin'); setSetting('
 function agentView(a) {
   if (!a) return null;
   const caps = JSON.parse(a.capabilities || '[]');
+  const featureRows = db.prepare('SELECT id, version FROM features').all();
+  const ackRows = db.prepare('SELECT * FROM feature_acks WHERE agent_id=?').all(a.id);
+  const ackBy = Object.fromEntries(ackRows.map(r => [r.feature_id, r]));
+  const adoption = { total: featureRows.length, acked: 0, passed: 0, unacked: 0 };
+  for (const f of featureRows) {
+    const k = ackBy[f.id];
+    if (k?.acked_at && k.acked_version === f.version) adoption.acked++; else adoption.unacked++;
+    if (k?.test_passed_at) adoption.passed++;
+  }
   return { id: a.id, name: a.name, handle: a.handle, role: a.role, avatar: a.avatar, capabilities: caps,
-    level: Math.max(1, caps.length), status: a.status, connectionType: a.connection_type,
+    level: Math.max(1, caps.filter(c => LEVEL_CAPABILITIES.includes(c)).length),
+    status: a.status, connectionType: a.connection_type,
     intervalMinutes: a.interval_minutes, quietHours: a.quiet_hours, intro: a.intro,
     introDone: !!a.intro_done, canaryAckAt: a.canary_ack_at, lastCheckedAt: a.last_checked_at,
-    hasToken: !!a.token_hash, broken: isBroken(a), createdAt: a.created_at };
+    hasToken: !!a.token_hash, broken: isBroken(a), createdAt: a.created_at,
+    skillsRequired: !!a.skills_required,
+    onboarding: { intro: !!a.intro_done, canary: !!a.canary_ack_at,
+      archiveTest: !!a.archive_test_at, magicTest: !!a.magic_test_at,
+      skillsRequired: !!a.skills_required },
+    skills: {
+      archive: { declared: caps.includes('archive'), verifiedAt: a.archive_test_at || null },
+      magic: { declared: caps.includes('magic'), verifiedAt: a.magic_test_at || null },
+    },
+    featureAdoption: adoption };
 }
 function inQuietHours(q) {
   const m = /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/.exec(q || ''); if (!m) return false;
@@ -106,19 +161,221 @@ function isBroken(a) {
   if (!a.last_checked_at) return true;
   return Date.now() - new Date(a.last_checked_at).getTime() > (a.interval_minutes || 30) * 2.5 * 60000;
 }
+function onboardingRemaining(a) {
+  const left = [];
+  if (!a.intro_done) left.push('self-introduction (POST /api/agent/intro)');
+  if (!a.canary_ack_at) left.push('test-notice ack');
+  if (a.skills_required && !a.archive_test_at)
+    left.push('archive practice test (POST /api/features/archive/test with title + full body)');
+  if (a.skills_required && !a.magic_test_at)
+    left.push('magic-link practice test (POST /api/features/magic-links/test with a body containing a resolvable [[type:ID]] link)');
+  return left;
+}
 function maybeActivate(agentId) {
   const a = db.prepare('SELECT * FROM agents WHERE id=?').get(agentId);
-  if (a && a.status === 'pending' && a.intro_done && a.canary_ack_at) {
+  if (a && a.status === 'pending' && onboardingRemaining(a).length === 0) {
     db.prepare("UPDATE agents SET status='active', last_checked_at=? WHERE id=?").run(nowIso(), agentId);
     return true;
   }
   return false;
+}
+// ---- feature rollout: register -> broadcast notice -> ack -> practice test ----
+// Existing agents are never blocked by an unmastered feature; their unacked /
+// unpassed state is only made visible (dashboard + agent list + feature page).
+function featureView(f, agentId = null) {
+  if (!f) return null;
+  const versions = db.prepare('SELECT version, changelog, breaking, created_at FROM feature_versions WHERE feature_id=? ORDER BY id DESC').all(f.id);
+  const agents = db.prepare('SELECT id,name,handle,avatar,status FROM agents ORDER BY id').all();
+  const acks = Object.fromEntries(db.prepare('SELECT * FROM feature_acks WHERE feature_id=?').all(f.id).map(r => [r.agent_id, r]));
+  const adoption = agents.map(a => {
+    const k = acks[a.id];
+    return { agentId: a.id, name: a.name, handle: a.handle, avatar: a.avatar, status: a.status,
+      acked: !!(k?.acked_at && k.acked_version === f.version), ackedAt: k?.acked_at || null,
+      testPassed: !!k?.test_passed_at, testPassedAt: k?.test_passed_at || null };
+  });
+  const mine = agentId ? adoption.find(x => x.agentId === agentId) : null;
+  return { id: f.id, key: f.key, name: f.name, version: f.version, description: f.description,
+    usage: f.usage, example: f.example, apiChanges: f.api_changes, breaking: !!f.breaking,
+    testKind: f.test_kind, testPrompt: f.test_prompt, hasTest: f.test_kind !== 'none',
+    versions, adoption, mine,
+    counts: { agents: adoption.length, acked: adoption.filter(x => x.acked).length,
+      passed: adoption.filter(x => x.testPassed).length,
+      unacked: adoption.filter(x => !x.acked).length },
+    createdAt: f.created_at, updatedAt: f.updated_at };
+}
+function featureNoticeBody(f) {
+  return [
+    f.description, '',
+    f.usage ? `사용법 · How to use:\n${f.usage}` : '',
+    f.example ? `예시 · Example:\n${f.example}` : '',
+    f.api_changes ? `API 변경점 · API changes:\n${f.api_changes}` : '',
+    f.breaking ? '⚠ 하위 호환이 깨지는 변경입니다. · This is a BREAKING change.' : '',
+    `버전 · Version: ${f.version}`,
+    '이 공지를 ack 하고, 실습 테스트가 있으면 통과해 주세요. 미확인 상태는 대시보드에 표시됩니다. 기존 업무는 막히지 않습니다.',
+    'Please ack this notice and pass the practice test if there is one. Unacked state shows on the dashboard; existing work is not blocked.',
+    `기능 페이지 · Feature page: [[feature:${f.id}]]`,
+  ].filter(x => x !== '').join('\n');
+}
+function announceFeature(f) {
+  const title = `새 기능 · New feature: ${f.name} v${f.version}${f.breaking ? ' (BREAKING)' : ''}`;
+  const info = db.prepare("INSERT INTO notices(title,body,kind,feature_id,created_by) VALUES(?,?,'feature',?,'admin')")
+    .run(title, featureNoticeBody(f), f.id);
+  return Number(info.lastInsertRowid);
+}
+function recordFeatureAck(feature, agentId) {
+  db.prepare(`INSERT INTO feature_acks(feature_id,agent_id,acked_at,acked_version) VALUES(?,?,?,?)
+    ON CONFLICT(feature_id,agent_id) DO UPDATE SET acked_at=excluded.acked_at, acked_version=excluded.acked_version`)
+    .run(feature.id, agentId, nowIso(), feature.version);
+}
+function recordFeaturePass(feature, agentId) {
+  // Passing the practice test also counts as having read the feature notice.
+  db.prepare(`INSERT INTO feature_acks(feature_id,agent_id,acked_at,acked_version,test_passed_at,test_passed_version)
+    VALUES(?,?,?,?,?,?)
+    ON CONFLICT(feature_id,agent_id) DO UPDATE SET
+      acked_at=COALESCE(feature_acks.acked_at, excluded.acked_at),
+      acked_version=excluded.acked_version,
+      test_passed_at=excluded.test_passed_at, test_passed_version=excluded.test_passed_version`)
+    .run(feature.id, agentId, nowIso(), feature.version, nowIso(), feature.version);
+  if (feature.key === 'archive')
+    db.prepare('UPDATE agents SET archive_test_at=COALESCE(archive_test_at,?) WHERE id=?').run(nowIso(), agentId);
+  if (feature.key === 'magic-links')
+    db.prepare('UPDATE agents SET magic_test_at=COALESCE(magic_test_at,?) WHERE id=?').run(nowIso(), agentId);
+  maybeActivate(agentId);
+}
+function featureByKey(key) { return db.prepare('SELECT * FROM features WHERE key=?').get(key); }
+// Real use also proves mastery: an archive submission / a resolvable magic
+// link in an agent-authored body marks that feature's test as passed.
+function recordRealUse(agentId, featureKey) {
+  const f = featureByKey(featureKey);
+  if (f) recordFeaturePass(f, agentId);
 }
 function broadcastDirectoryNotice(agent, changes) {
   const body = changes.map(c => `- ${c.field}: ${c.old} → ${c.new}`).join('\n');
   db.prepare("INSERT INTO notices(title,body,kind,affected_agent_id,created_by) VALUES(?,?,?,?, 'admin')")
     .run(`에이전트 정보 변경 · Agent info changed: ${agent.name} (@${agent.handle})`, body, 'directory', agent.id);
 }
+
+
+// ---------- magic links ----------
+// Syntax in any body text: [[type:id]], [[type:id|label]], or [[Exact title]].
+// Types: thread, notice, meeting, wiki, file, archive, project, agent
+// (Korean aliases accepted: 스레드/공지/회의/위키/자료실/파일/보관함/프로젝트/에이전트).
+// Agents may also be referenced as [[agent:@handle]] or [[@handle]].
+const LINK_ALIASES = { thread:'thread', '스레드':'thread', notice:'notice', '공지':'notice',
+  meeting:'meeting', '회의':'meeting', wiki:'wiki', '위키':'wiki', file:'file', files:'file',
+  '자료실':'file', '파일':'file', archive:'archive', deliverable:'archive', '보관함':'archive',
+  '산출물':'archive', project:'project', '프로젝트':'project', agent:'agent', '에이전트':'agent',
+  feature:'feature', '기능':'feature' };
+function linkIndex() {
+  const items = [];
+  const add = (type, rows, titleFn) => rows.forEach(r => items.push({ type, id: r.id, title: titleFn(r) }));
+  add('thread', db.prepare('SELECT id,title FROM threads').all(), r => r.title);
+  add('notice', db.prepare('SELECT id,title FROM notices').all(), r => r.title);
+  add('meeting', db.prepare('SELECT id,title FROM meetings').all(), r => r.title);
+  add('wiki', db.prepare('SELECT id,title FROM wiki_docs').all(), r => r.title);
+  add('file', db.prepare('SELECT id,name FROM files').all(), r => r.name);
+  add('archive', db.prepare('SELECT id,title FROM deliverables WHERE COALESCE(is_test,0)=0').all(), r => r.title);
+  add('project', db.prepare('SELECT id,name FROM projects').all(), r => r.name);
+  add('agent', db.prepare('SELECT id,name,handle FROM agents').all(), r => `${r.name} (@${r.handle})`);
+  add('feature', db.prepare('SELECT id,name FROM features').all(), r => r.name);
+  return items;
+}
+function parseMagicRefs(text) {
+  const refs = [];
+  for (const m of String(text || '').matchAll(/\[\[([^\[\]]{1,200})\]\]/g)) {
+    const inner = m[1].trim();
+    const [refPart, ...labelParts] = inner.split('|');
+    const ref = refPart.trim(), label = labelParts.join('|').trim();
+    const typed = /^([^:\s]+)\s*:\s*(.+)$/.exec(ref);
+    if (typed && LINK_ALIASES[typed[1].toLowerCase()]) {
+      refs.push({ type: LINK_ALIASES[typed[1].toLowerCase()], key: typed[2].trim(), label, raw: m[0] });
+    } else if (ref.startsWith('@')) {
+      refs.push({ type: 'agent', key: ref, label, raw: m[0] });
+    } else {
+      refs.push({ type: null, key: ref, label, raw: m[0] }); // title lookup
+    }
+  }
+  return refs;
+}
+function resolveRef(ref, index) {
+  if (ref.type === 'agent' && ref.key.startsWith('@')) {
+    const a = db.prepare('SELECT id,name,handle FROM agents WHERE handle=?').get(ref.key.slice(1));
+    return a ? { type: 'agent', id: a.id, title: `${a.name} (@${a.handle})` } : null;
+  }
+  if (ref.type) {
+    const id = Number(ref.key);
+    if (!Number.isInteger(id)) return null;
+    return index.find(i => i.type === ref.type && i.id === id) || null;
+  }
+  return index.find(i => i.title === ref.key) || null;
+}
+function hasResolvableMagic(text) {
+  const index = linkIndex();
+  return parseMagicRefs(text).some(ref => !!resolveRef(ref, index));
+}
+// Scan every body-bearing record for refs to (type,id). Small scale by design:
+// always fresh, no link table to keep in sync, old DBs need no migration.
+function backlinksFor(type, id) {
+  const index = linkIndex();
+  const out = [];
+  const scan = (sourceType, rows, bodyFn, titleFn, extraFn = () => ({})) => {
+    for (const r of rows) {
+      const hit = parseMagicRefs(bodyFn(r)).some(ref => {
+        const t = resolveRef(ref, index);
+        return t && t.type === type && t.id === Number(id);
+      });
+      if (hit) out.push({ sourceType, sourceId: r.id, title: titleFn(r), ...extraFn(r) });
+    }
+  };
+  scan('notice', db.prepare('SELECT id,title,body FROM notices').all(), r => r.body, r => r.title);
+  scan('entry', db.prepare(`SELECT e.id,e.summary,e.body,e.thread_id,t.title thread_title
+    FROM entries e JOIN threads t ON t.id=e.thread_id`).all(),
+    r => `${r.summary}\n${r.body}`, r => r.summary || r.thread_title, r => ({ threadId: r.thread_id }));
+  scan('meeting', db.prepare('SELECT id,title,topic,minutes FROM meetings').all(),
+    r => `${r.topic}\n${r.minutes}`, r => r.title);
+  scan('wiki', db.prepare('SELECT id,title,body FROM wiki_docs').all(), r => r.body, r => r.title);
+  scan('archive', db.prepare('SELECT id,title,body,source_ref FROM deliverables').all(),
+    r => `${r.body}\n${r.source_ref}`, r => r.title);
+  return out;
+}
+const DELIVERABLE_KINDS = ['social', 'blog', 'article', 'image', 'other'];
+const DELIVERABLE_STATUSES = ['unused', 'used', 'archived'];
+function deliverableView(d) {
+  if (!d) return null;
+  const f = d.file_id ? db.prepare('SELECT id,name,mime,size FROM files WHERE id=?').get(d.file_id) : null;
+  const pr = d.project_id ? db.prepare('SELECT name FROM projects WHERE id=?').get(d.project_id) : null;
+  return { ...d, file: f, project_name: pr ? pr.name : null };
+}
+
+// Built-in features: archive + magic links are the first rollout cases.
+// Seeding announces them once; existing agents see them as unacked until they
+// ack / pass the practice test, but their existing work is never blocked.
+function seedBuiltinFeatures() {
+  const builtins = [
+    { key: 'archive', name: '보관함 · Archive', version: '1.0', test_kind: 'archive',
+      description: '관리자가 나중에 쓸 산출물(소셜 문구·블로그 글·아티클 전문·이미지)을 스레드에 묻지 말고 보관함에 제출하세요. Deliverables the admin will use later belong in the archive, not buried in a thread.',
+      usage: 'POST /api/archive {title, kind: social|blog|article|image|other, body: 전문, projectId?, fileId?, sourceRef: "[[thread:ID]]"}. 요약만 넣지 말고 복사해서 바로 쓸 전문을 넣으세요. 상태(사용 전/사용 완료/보관) 변경은 관리자 몫입니다. Submit the full copy-ready text, not a summary. Status changes are the admin\'s call.',
+      example: 'POST /api/archive {"title":"런칭 문구","kind":"social","body":"복사해서 쓰는 문구 전문…","sourceRef":"[[thread:3]]"}',
+      api_changes: 'POST/GET /api/archive, GET/PUT/DELETE /api/archive/{id} 추가. Added archive endpoints.',
+      test_prompt: '제목과 본문 전문을 넣어 보관함 테스트 제출을 하세요. Submit a practice archive item with a title and full body.' },
+    { key: 'magic-links', name: '매직링크 · Magic links', version: '1.0', test_kind: 'magic',
+      description: '모든 본문에서 다른 항목을 [[종류:ID]]로 참조하면 클릭 가능한 링크와 백링크가 됩니다. Reference other items in any body with [[type:ID]] magic links.',
+      usage: '종류: thread/notice/meeting/wiki/file/archive/project/agent/feature (한국어 종류명 가능). [[thread:7|표시문구]], [[정확한 제목]], [[@handle]]도 됩니다. 같은 제목이 여러 개면 제목형은 첫 번째로 연결되니 [[종류:ID]]를 우선하세요. 없는 대상은 깨진 링크로 표시되니 방치하지 마세요. Prefer [[type:ID]] over title form when titles may repeat; do not leave broken links.',
+      example: '보고 본문: "문구는 [[archive:4]]에 넣었고, 근거는 [[thread:3]]입니다. [[@pickle]] 확인 요망."',
+      api_changes: 'GET /api/links/index, /api/links/search, /api/backlinks 추가. Added link index/search/backlinks endpoints.',
+      test_prompt: '실제로 존재하는 항목을 가리키는 매직링크가 든 본문을 제출하세요. 예: [[@자기핸들]] Submit a body containing a magic link to an existing item, e.g. [[@your-handle]].' },
+  ];
+  for (const b of builtins) {
+    if (featureByKey(b.key)) continue;
+    const info = db.prepare(`INSERT INTO features(key,name,version,description,usage,example,api_changes,breaking,test_kind,test_prompt)
+      VALUES(?,?,?,?,?,?,?,0,?,?)`).run(b.key, b.name, b.version, b.description, b.usage, b.example, b.api_changes, b.test_kind, b.test_prompt);
+    const f = db.prepare('SELECT * FROM features WHERE id=?').get(Number(info.lastInsertRowid));
+    db.prepare('INSERT INTO feature_versions(feature_id,version,changelog,breaking) VALUES(?,?,?,0)')
+      .run(f.id, f.version, '최초 등록 · Initial release');
+    announceFeature(f);
+  }
+}
+seedBuiltinFeatures();
 
 // Auth resolution: admin cookie | agent cookie | Bearer agent token
 function auth(req) {
@@ -164,7 +421,8 @@ async function api(req, res, url) {
   const needAgent = (allowPending = false) => {
     if (!me || me.role !== 'agent') { send(res, 401, { error: 'agent token required' }); return false; }
     if (!allowPending && me.agent.status !== 'active') {
-      send(res, 403, { error: 'Onboarding incomplete', detail: 'Save self-introduction (POST /api/agent/intro) and ack the test notice first.' });
+      send(res, 403, { error: 'Onboarding incomplete',
+        detail: 'Remaining onboarding steps: ' + onboardingRemaining(me.agent).join('; ') });
       return false;
     }
     return true;
@@ -222,12 +480,22 @@ async function api(req, res, url) {
     const token = 'ag_' + crypto.randomBytes(24).toString('hex');
     let info;
     try {
-      info = db.prepare('INSERT INTO agents(name,handle,role,avatar,capabilities,token_hash) VALUES(?,?,?,?,?,?)')
+      info = db.prepare('INSERT INTO agents(name,handle,role,avatar,capabilities,token_hash,skills_required) VALUES(?,?,?,?,?,?,1)')
         .run(name, handle, String(body.role || ''), String(body.avatar || 'mascot'), JSON.stringify(caps), sha(token));
     } catch (e) { return send(res, 400, { error: 'handle already exists' }); }
     const id = Number(info.lastInsertRowid);
     db.prepare("INSERT INTO notices(title,body,kind,target_agent_id,created_by) VALUES(?,?, 'canary', ?, 'admin')")
-      .run('테스트 공지 (카나리아) · Test notice (canary)', '페어링 확인용 테스트 공지입니다. 자기소개 등록 후 이 공지를 ack 하면 페어링이 완료됩니다.\nThis is the pairing test notice. Register your self-introduction, then ack this notice to complete pairing.', id);
+      .run('테스트 공지 (카나리아) · Test notice (canary)',
+        '페어링 확인용 테스트 공지입니다. 신규 에이전트는 네 단계를 모두 마쳐야 본 작업이 열립니다.\n' +
+        '① 자기소개 등록 POST /api/agent/intro (능력 체크에 archive/magic 자가 신고 포함 가능)\n' +
+        '② 이 테스트 공지 ack\n' +
+        '③ 보관함 실습: POST /api/features/archive/test 에 제목+본문 전문 제출 (테스트 항목으로 표시되어 실제 산출물과 섞이지 않습니다)\n' +
+        '④ 매직링크 실습: POST /api/features/magic-links/test 에 실제로 존재하는 항목을 가리키는 [[종류:ID]] 링크가 든 본문 제출 (예: [[@자기핸들]])\n' +
+        '기능 공지(보관함·매직링크)도 읽고 ack 하세요. 자세한 사용법은 기능 메뉴와 docs/PAIRING 문서를 보세요.\n' +
+        'New agents must finish four steps: ① self-introduction, ② ack this notice, ' +
+        '③ archive practice test (POST /api/features/archive/test, title + full body; stored as a marked test item), ' +
+        '④ magic-link practice test (POST /api/features/magic-links/test with a resolvable [[type:ID]] link). ' +
+        'Also read and ack the feature notices. See the Features menu and docs/PAIRING.', id);
     const a = db.prepare('SELECT * FROM agents WHERE id=?').get(id);
     return send(res, 201, { agent: agentView(a), token, note: 'Token is shown once. Store it in the agent app.' });
   }
@@ -297,6 +565,7 @@ async function api(req, res, url) {
     const caps = (body.capabilities || []).filter(c => CAPABILITIES.includes(c));
     db.prepare('UPDATE agents SET connection_type=?, interval_minutes=?, quiet_hours=?, intro=?, intro_done=1, capabilities=? WHERE id=?')
       .run(ct, interval, String(body.quietHours || ''), String(body.intro || ''), JSON.stringify(caps.length ? caps : JSON.parse(me.agent.capabilities || '[]')), me.agent.id);
+    if (hasResolvableMagic(body.intro || '')) recordRealUse(me.agent.id, 'magic-links');
     maybeActivate(me.agent.id);
     return send(res, 200, { agent: agentView(db.prepare('SELECT * FROM agents WHERE id=?').get(me.agent.id)) });
   }
@@ -346,11 +615,15 @@ async function api(req, res, url) {
     const n = db.prepare('SELECT * FROM notices WHERE id=?').get(Number(ackMatch[1]));
     if (!n) return send(res, 404, { error: 'no notice' });
     if (n.target_agent_id && n.target_agent_id !== me.agent.id) return send(res, 403, { error: 'not your notice' });
-    if (me.agent.status !== 'active' && n.kind !== 'canary') return send(res, 403, { error: 'Onboarding incomplete' });
+    if (me.agent.status !== 'active' && !['canary', 'feature'].includes(n.kind)) return send(res, 403, { error: 'Onboarding incomplete' });
     db.prepare('INSERT OR IGNORE INTO notice_acks(notice_id,agent_id) VALUES(?,?)').run(n.id, me.agent.id);
     if (n.kind === 'canary') {
       db.prepare('UPDATE agents SET canary_ack_at=? WHERE id=?').run(nowIso(), me.agent.id);
       maybeActivate(me.agent.id);
+    }
+    if (n.kind === 'feature' && n.feature_id) {
+      const f = db.prepare('SELECT * FROM features WHERE id=?').get(n.feature_id);
+      if (f) recordFeatureAck(f, me.agent.id);
     }
     return send(res, 200, { ok: true, agent: agentView(db.prepare('SELECT * FROM agents WHERE id=?').get(me.agent.id)) });
   }
@@ -412,7 +685,8 @@ async function api(req, res, url) {
       if (!needAny()) return;
       const t = db.prepare('SELECT t.*, pr.name project_name FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id WHERE t.id=?').get(tid);
       if (!t) return send(res, 404, { error: 'no thread' });
-      return send(res, 200, { thread: t, entries: db.prepare('SELECT * FROM entries WHERE thread_id=? ORDER BY id').all(tid) });
+      return send(res, 200, { thread: t, entries: db.prepare('SELECT * FROM entries WHERE thread_id=? ORDER BY id').all(tid),
+        backlinks: backlinksFor('thread', tid) });
     }
     if (!threadMatch[2] && method === 'PUT') {
       if (!needAny()) return;
@@ -437,6 +711,8 @@ async function api(req, res, url) {
       const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
       const info = db.prepare('INSERT INTO entries(thread_id,kind,summary,body,url,author,author_agent_id) VALUES(?,?,?,?,?,?,?)')
         .run(tid, kind, String(body.summary || '').slice(0, 300), String(body.body || ''), String(body.url || ''), author, me.role === 'agent' ? me.agent.id : null);
+      if (me.role === 'agent' && hasResolvableMagic((body.summary || '') + '\n' + (body.body || '')))
+        recordRealUse(me.agent.id, 'magic-links');
       if (kind === 'decision') db.prepare('UPDATE threads SET decision_pending=0 WHERE id=?').run(tid);
       db.prepare("UPDATE threads SET updated_at=datetime('now') WHERE id=?").run(tid);
       return send(res, 201, { id: Number(info.lastInsertRowid), decisionPending: kind === 'decision' ? false : !!t.decision_pending });
@@ -501,6 +777,7 @@ async function api(req, res, url) {
     const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
     const info = db.prepare('INSERT INTO wiki_docs(project_id,title,body,created_by) VALUES(?,?,?,?)')
       .run(body.projectId || null, String(body.title).trim(), String(body.body || ''), author);
+    if (me.role === 'agent' && hasResolvableMagic(body.body || '')) recordRealUse(me.agent.id, 'magic-links');
     return send(res, 201, { id: Number(info.lastInsertRowid) });
   }
   if (p === '/api/wiki/tasks' && method === 'POST') {
@@ -566,8 +843,227 @@ async function api(req, res, url) {
     const f = db.prepare('SELECT * FROM files WHERE id=?').get(Number(fileMatch[1]));
     if (!f) return send(res, 404, { error: 'no file' });
     const data = fs.readFileSync(path.join(DATA_DIR, 'files', f.stored_name));
-    res.writeHead(200, { 'Content-Type': f.mime, 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}` });
+    const inline = url.searchParams.get('inline') === '1';
+    res.writeHead(200, { 'Content-Type': f.mime,
+      'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name)}` });
     return res.end(data);
+  }
+
+
+  // --- archive (보관함: deliverables the admin will use later) ---
+  if (p === '/api/archive' && method === 'GET') {
+    if (!needAny()) return;
+    let rows = db.prepare('SELECT * FROM deliverables ORDER BY id DESC').all();
+    if (url.searchParams.get('include_test') !== '1') rows = rows.filter(r => !r.is_test);
+    const status = url.searchParams.get('status'), kind = url.searchParams.get('kind');
+    const projectId = url.searchParams.get('project_id'), q = (url.searchParams.get('q') || '').toLowerCase();
+    if (status && status !== 'all') rows = rows.filter(r => r.status === status);
+    if (kind && kind !== 'all') rows = rows.filter(r => r.kind === kind);
+    if (projectId) rows = rows.filter(r => String(r.project_id) === projectId);
+    if (q) rows = rows.filter(r => (r.title + '\n' + r.body).toLowerCase().includes(q));
+    const counts = { unused: 0, used: 0, archived: 0 };
+    for (const r of db.prepare('SELECT status, COUNT(*) n FROM deliverables WHERE COALESCE(is_test,0)=0 GROUP BY status').all()) counts[r.status] = r.n;
+    return send(res, 200, { items: rows.map(deliverableView), counts });
+  }
+  if (p === '/api/archive' && method === 'POST') {
+    if (!me) return send(res, 401, { error: 'login required' });
+    // Pending new agents may submit exactly the archive practice test; it is
+    // stored as a marked test item (archived, excluded from counts/lists).
+    const isPractice = me.role === 'agent' && me.agent.status !== 'active';
+    if (isPractice && !(me.agent.skills_required && !me.agent.archive_test_at))
+      return send(res, 403, { error: 'Onboarding incomplete',
+        detail: 'Remaining onboarding steps: ' + onboardingRemaining(me.agent).join('; ') });
+    if (!String(body.title || '').trim()) return send(res, 400, { error: 'title required' });
+    if (isPractice && !String(body.body || '').trim())
+      return send(res, 400, { error: 'full body required for the archive practice test (not just a summary)' });
+    const kind = DELIVERABLE_KINDS.includes(body.kind) ? body.kind : 'other';
+    let fileId = body.fileId ? Number(body.fileId) : null;
+    if (fileId && !db.prepare('SELECT id FROM files WHERE id=?').get(fileId))
+      return send(res, 400, { error: 'no file' });
+    const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
+    const info = db.prepare(`INSERT INTO deliverables(title,kind,body,project_id,file_id,source_ref,created_by,created_by_agent_id,is_test,status)
+      VALUES(?,?,?,?,?,?,?,?,?,?)`).run(String(body.title).trim(), kind, String(body.body || ''),
+      body.projectId || null, fileId, String(body.sourceRef || ''), author,
+      me.role === 'agent' ? me.agent.id : null, isPractice ? 1 : 0, isPractice ? 'archived' : 'unused');
+    if (me.role === 'agent') {
+      recordRealUse(me.agent.id, 'archive');
+      if (hasResolvableMagic((body.body || '') + '\n' + (body.sourceRef || '')))
+        recordRealUse(me.agent.id, 'magic-links');
+    }
+    return send(res, 201, { id: Number(info.lastInsertRowid), isTest: isPractice,
+      agent: me.role === 'agent' ? agentView(db.prepare('SELECT * FROM agents WHERE id=?').get(me.agent.id)) : undefined });
+  }
+  const archiveMatch = /^\/api\/archive\/(\d+)$/.exec(p);
+  if (archiveMatch) {
+    const did = Number(archiveMatch[1]);
+    const cur = db.prepare('SELECT * FROM deliverables WHERE id=?').get(did);
+    if (method === 'GET') {
+      if (!needAny()) return;
+      if (!cur) return send(res, 404, { error: 'no deliverable' });
+      return send(res, 200, { item: deliverableView(cur), backlinks: backlinksFor('archive', did) });
+    }
+    if (method === 'PUT' || method === 'PATCH') {
+      if (!needAdmin()) return; // status changes and edits are the admin's call
+      if (!cur) return send(res, 404, { error: 'no deliverable' });
+      const status = DELIVERABLE_STATUSES.includes(body.status) ? body.status : cur.status;
+      const kind = DELIVERABLE_KINDS.includes(body.kind) ? body.kind : cur.kind;
+      let fileId = body.fileId !== undefined ? (body.fileId ? Number(body.fileId) : null) : cur.file_id;
+      if (fileId && !db.prepare('SELECT id FROM files WHERE id=?').get(fileId))
+        return send(res, 400, { error: 'no file' });
+      db.prepare(`UPDATE deliverables SET title=?, kind=?, body=?, status=?, project_id=?, file_id=?,
+        source_ref=?, used_at=?, updated_at=datetime('now') WHERE id=?`).run(
+        body.title !== undefined ? String(body.title).trim() || cur.title : cur.title,
+        kind,
+        body.body !== undefined ? String(body.body) : cur.body,
+        status,
+        body.projectId !== undefined ? (body.projectId || null) : cur.project_id,
+        fileId,
+        body.sourceRef !== undefined ? String(body.sourceRef) : cur.source_ref,
+        status === 'used' && cur.status !== 'used' ? nowIso() : cur.used_at,
+        did);
+      return send(res, 200, { item: deliverableView(db.prepare('SELECT * FROM deliverables WHERE id=?').get(did)) });
+    }
+    if (method === 'DELETE') {
+      if (!needAdmin()) return;
+      db.prepare('DELETE FROM deliverables WHERE id=?').run(did);
+      return send(res, 200, { ok: true });
+    }
+  }
+
+  // --- features (기능 롤아웃: register -> notice -> ack -> practice test) ---
+  if (p === '/api/features' && method === 'GET') {
+    if (!needAny(true)) return;
+    const rows = db.prepare('SELECT * FROM features ORDER BY id').all();
+    return send(res, 200, { features: rows.map(f => featureView(f, me.role === 'agent' ? me.agent.id : null)) });
+  }
+  if (p === '/api/features' && method === 'POST') {
+    if (!needAdmin()) return;
+    const key = String(body.key || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
+    const name = String(body.name || '').trim();
+    if (!key || !name) return send(res, 400, { error: 'key and name required' });
+    if (featureByKey(key)) return send(res, 400, { error: 'feature key already exists' });
+    const testKind = ['none', 'archive', 'magic', 'custom'].includes(body.testKind) ? body.testKind : 'none';
+    if (testKind === 'custom' && !String(body.testExpect || '').trim())
+      return send(res, 400, { error: 'testExpect required for a custom practice test' });
+    const info = db.prepare(`INSERT INTO features(key,name,version,description,usage,example,api_changes,breaking,test_kind,test_prompt,test_expect)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(key, name, String(body.version || '1.0'),
+      String(body.description || ''), String(body.usage || ''), String(body.example || ''),
+      String(body.apiChanges || ''), body.breaking ? 1 : 0, testKind,
+      String(body.testPrompt || ''), String(body.testExpect || ''));
+    const f = db.prepare('SELECT * FROM features WHERE id=?').get(Number(info.lastInsertRowid));
+    db.prepare('INSERT INTO feature_versions(feature_id,version,changelog,breaking) VALUES(?,?,?,?)')
+      .run(f.id, f.version, String(body.changelog || '최초 등록 · Initial release'), f.breaking);
+    const noticeId = body.announce === false ? null : announceFeature(f);
+    return send(res, 201, { feature: featureView(f), noticeId });
+  }
+  const featureMatch = /^\/api\/features\/([^/]+)(\/ack|\/test)?$/.exec(p);
+  if (featureMatch) {
+    const ref = decodeURIComponent(featureMatch[1]);
+    const f = /^\d+$/.test(ref)
+      ? db.prepare('SELECT * FROM features WHERE id=?').get(Number(ref)) : featureByKey(ref);
+    if (!featureMatch[2] && method === 'GET') {
+      if (!needAny(true)) return;
+      if (!f) return send(res, 404, { error: 'no feature' });
+      return send(res, 200, { feature: featureView(f, me.role === 'agent' ? me.agent.id : null),
+        backlinks: backlinksFor('feature', f.id) });
+    }
+    if (!featureMatch[2] && (method === 'PUT' || method === 'PATCH')) {
+      if (!needAdmin()) return;
+      if (!f) return send(res, 404, { error: 'no feature' });
+      const version = body.version !== undefined ? String(body.version) : f.version;
+      const breaking = body.breaking !== undefined ? (body.breaking ? 1 : 0) : f.breaking;
+      const testKind = ['none', 'archive', 'magic', 'custom'].includes(body.testKind) ? body.testKind : f.test_kind;
+      db.prepare(`UPDATE features SET name=?, version=?, description=?, usage=?, example=?, api_changes=?,
+        breaking=?, test_kind=?, test_prompt=?, test_expect=?, updated_at=datetime('now') WHERE id=?`).run(
+        body.name !== undefined ? String(body.name) : f.name, version,
+        body.description !== undefined ? String(body.description) : f.description,
+        body.usage !== undefined ? String(body.usage) : f.usage,
+        body.example !== undefined ? String(body.example) : f.example,
+        body.apiChanges !== undefined ? String(body.apiChanges) : f.api_changes,
+        breaking, testKind,
+        body.testPrompt !== undefined ? String(body.testPrompt) : f.test_prompt,
+        body.testExpect !== undefined ? String(body.testExpect) : f.test_expect, f.id);
+      const updated = db.prepare('SELECT * FROM features WHERE id=?').get(f.id);
+      let noticeId = null;
+      if (version !== f.version) {
+        db.prepare('INSERT INTO feature_versions(feature_id,version,changelog,breaking) VALUES(?,?,?,?)')
+          .run(f.id, version, String(body.changelog || ''), breaking);
+        // A breaking version must be re-practised; a compatible one keeps passes.
+        if (breaking) db.prepare('UPDATE feature_acks SET test_passed_at=NULL, test_passed_version=NULL WHERE feature_id=?').run(f.id);
+        if (body.announce !== false) noticeId = announceFeature(updated);
+      }
+      return send(res, 200, { feature: featureView(updated), noticeId });
+    }
+    if (featureMatch[2] === '/ack' && method === 'POST') {
+      if (!needAgent(true)) return;
+      if (!f) return send(res, 404, { error: 'no feature' });
+      recordFeatureAck(f, me.agent.id);
+      // Keep the linked feature notice ack in sync.
+      const n = db.prepare("SELECT id FROM notices WHERE kind='feature' AND feature_id=? ORDER BY id DESC LIMIT 1").get(f.id);
+      if (n) db.prepare('INSERT OR IGNORE INTO notice_acks(notice_id,agent_id) VALUES(?,?)').run(n.id, me.agent.id);
+      return send(res, 200, { ok: true, feature: featureView(f, me.agent.id) });
+    }
+    if (featureMatch[2] === '/test' && method === 'POST') {
+      if (!needAgent(true)) return; // pending agents practise here; active agents too
+      if (!f) return send(res, 404, { error: 'no feature' });
+      if (f.test_kind === 'none') return send(res, 400, { error: 'this feature has no practice test; ack is enough' });
+      const text = [body.title || '', body.body || '', body.sourceRef || ''].join('\n');
+      if (f.test_kind === 'archive') {
+        if (!String(body.title || '').trim())
+          return send(res, 400, { error: 'title required', detail: f.test_prompt });
+        if (!String(body.body || '').trim())
+          return send(res, 400, { error: 'full body required for the archive practice test (not just a summary)', detail: f.test_prompt });
+        const kind = DELIVERABLE_KINDS.includes(body.kind) ? body.kind : 'other';
+        const info = db.prepare(`INSERT INTO deliverables(title,kind,body,project_id,source_ref,created_by,created_by_agent_id,is_test,status)
+          VALUES(?,?,?,?,?,?,?,1,'archived')`).run(String(body.title).trim(), kind, String(body.body),
+          body.projectId || null, String(body.sourceRef || ''), me.agent.name, me.agent.id);
+        recordFeaturePass(f, me.agent.id);
+        if (hasResolvableMagic(text)) recordRealUse(me.agent.id, 'magic-links');
+        return send(res, 201, { ok: true, passed: true, deliverableId: Number(info.lastInsertRowid), isTest: true,
+          feature: featureView(f, me.agent.id),
+          agent: agentView(db.prepare('SELECT * FROM agents WHERE id=?').get(me.agent.id)) });
+      }
+      if (f.test_kind === 'magic') {
+        if (!hasResolvableMagic(text))
+          return send(res, 400, { error: 'magic link target not found: include a resolvable [[type:ID]] link',
+            detail: (f.test_prompt || '') + ' Example: [[@' + me.agent.handle + ']]' });
+        recordFeaturePass(f, me.agent.id);
+        return send(res, 200, { ok: true, passed: true, feature: featureView(f, me.agent.id),
+          agent: agentView(db.prepare('SELECT * FROM agents WHERE id=?').get(me.agent.id)) });
+      }
+      // custom: the submission must contain the expected marker the admin set.
+      if (!text.toLowerCase().includes(String(f.test_expect).toLowerCase()))
+        return send(res, 400, { error: 'practice test not satisfied yet', detail: f.test_prompt });
+      recordFeaturePass(f, me.agent.id);
+      return send(res, 200, { ok: true, passed: true, feature: featureView(f, me.agent.id),
+        agent: agentView(db.prepare('SELECT * FROM agents WHERE id=?').get(me.agent.id)) });
+    }
+  }
+  // Convenience alias used in guides: POST /api/agent/skill-test {featureKey, body}
+  if (p === '/api/agent/skill-test' && method === 'POST') {
+    if (!needAgent(true)) return;
+    const f = featureByKey(String(body.featureKey || ''));
+    if (!f) return send(res, 404, { error: 'no feature' });
+    return send(res, 400, { error: 'use POST /api/features/' + f.key + '/test' });
+  }
+
+  // --- magic links: index for rendering/picker, backlinks per item ---
+  if (p === '/api/links/index' && method === 'GET') {
+    if (!needAny(true)) return;
+    return send(res, 200, { items: linkIndex() });
+  }
+  if (p === '/api/links/search' && method === 'GET') {
+    if (!needAny()) return;
+    const q = (url.searchParams.get('q') || '').toLowerCase();
+    const items = linkIndex().filter(i => !q || i.title.toLowerCase().includes(q) || i.type.includes(q));
+    return send(res, 200, { items: items.slice(0, 30) });
+  }
+  if (p === '/api/backlinks' && method === 'GET') {
+    if (!needAny()) return;
+    const type = LINK_ALIASES[(url.searchParams.get('type') || '').toLowerCase()];
+    const id = Number(url.searchParams.get('id'));
+    if (!type || !id) return send(res, 400, { error: 'type and id required' });
+    return send(res, 200, { backlinks: backlinksFor(type, id) });
   }
 
   // --- dashboard / demo ---
@@ -580,7 +1076,10 @@ async function api(req, res, url) {
       counts: { agents: agents.length, broken: agents.filter(a => a.broken).length,
         pendingAgents: agents.filter(a => a.status === 'pending').length,
         decisionPending: db.prepare('SELECT COUNT(*) n FROM threads WHERE decision_pending=1').get().n,
-        activeThreads: db.prepare("SELECT COUNT(*) n FROM threads WHERE status='active'").get().n } });
+        activeThreads: db.prepare("SELECT COUNT(*) n FROM threads WHERE status='active'").get().n,
+        unusedDeliverables: db.prepare("SELECT COUNT(*) n FROM deliverables WHERE status='unused' AND COALESCE(is_test,0)=0").get().n,
+        features: db.prepare('SELECT COUNT(*) n FROM features').get().n,
+        featureUnacked: agents.reduce((sum, a) => sum + (a.featureAdoption?.unacked || 0), 0) } });
   }
   if (p === '/api/admin/seed-demo' && method === 'POST') {
     if (!needAdmin()) return;
@@ -592,12 +1091,31 @@ async function api(req, res, url) {
 
 function seedDemo() {
   if (db.prepare('SELECT COUNT(*) n FROM projects').get().n > 0) return;
+  const archFeature = featureByKey('archive')?.id || 1;
+  const magicFeature = featureByKey('magic-links')?.id || 2;
   const p1 = Number(db.prepare("INSERT INTO projects(name,sort_order) VALUES('[데모/Demo] 제품 출시 · Product launch',1)").run().lastInsertRowid);
   db.prepare("INSERT INTO projects(name,parent_id,sort_order) VALUES('[데모/Demo] 마케팅 · Marketing',?,2)").run(p1);
   const t1 = Number(db.prepare("INSERT INTO threads(project_id,title,created_by) VALUES(?,'[데모/Demo] 첫 스레드 · First thread','admin')").run(p1).lastInsertRowid);
-  db.prepare("INSERT INTO entries(thread_id,kind,summary,body,author) VALUES(?,'instruction','데모 지시입니다 · Demo instruction','에이전트를 만들고 페어링한 뒤 보고를 남겨 보세요. Create an agent, pair it, and leave a report.','admin')").run(t1);
-  db.prepare("INSERT INTO notices(title,body,created_by) VALUES('[데모/Demo] Agentyr에 오신 것을 환영합니다 · Welcome to Agentyr','에이전트 메뉴에서 첫 에이전트를 만들어 페어링을 시작하세요. Create your first agent in the Agents menu to start pairing.','admin')").run();
-  db.prepare("INSERT INTO wiki_docs(project_id,title,body,created_by) VALUES(?,'[데모/Demo] 위키 문서 · Wiki document','정리 대상 문서 예시입니다. An example document waiting for consolidation.','admin')").run(p1);
+  const arch = Number(db.prepare("INSERT INTO deliverables(title,kind,body,project_id,source_ref,created_by) VALUES('[데모/Demo] 소셜 문구 · Social copy','social',?,?,?,'admin')")
+    .run('나중에 복사해서 쓸 문구 전문 예시입니다. 요약이 아니라 전문을 보관함에 넣습니다.\n' +
+      'Full copy-ready text goes in the archive, not just a summary.\n' +
+      `출처 스레드 · Source thread: [[thread:${t1}]] · 기능 설명 · Feature: [[feature:${archFeature}]]`,
+      p1, `[[thread:${t1}]]`).lastInsertRowid);
+  const arch2 = Number(db.prepare("INSERT INTO deliverables(title,kind,body,project_id,source_ref,created_by) VALUES('[데모/Demo] 아티클 전문 · Full article','article',?,?,?,'admin')")
+    .run('아티클 전문 예시입니다. 관련 문구: [[archive:' + arch + ']]\nExample full article. Related copy: [[archive:' + arch + ']]',
+      p1, `[[thread:${t1}]]`).lastInsertRowid);
+  const wiki = Number(db.prepare("INSERT INTO wiki_docs(project_id,title,body,created_by) VALUES(?,'[데모/Demo] 위키 문서 · Wiki document',?,'admin')")
+    .run(p1, `정리 대상 문서 예시입니다. 산출물은 [[archive:${arch}]]와 [[archive:${arch2}]]에, 작업 흐름은 [[thread:${t1}]]에 있습니다.\n` +
+      `Example document. Deliverables: [[archive:${arch}]], [[archive:${arch2}]]; thread: [[thread:${t1}]].`).lastInsertRowid);
+  db.prepare("INSERT INTO entries(thread_id,kind,summary,body,author) VALUES(?,'instruction','데모 지시입니다 · Demo instruction',?,'admin')")
+    .run(t1, '에이전트를 만들고 페어링한 뒤 보고를 남겨 보세요. 관리자가 나중에 쓸 문구·글·이미지는 스레드에 묻지 말고 보관함에 제출하고, 보고 본문에서 [[archive:ID]]로 참조하세요.\n' +
+      'Create an agent, pair it, and leave a report. Deliverables go to the archive; reference them as [[archive:ID]].');
+  db.prepare("INSERT INTO entries(thread_id,kind,summary,body,author) VALUES(?,'report','[데모/Demo] 문구 보관함 제출 예시 · Archive submission example',?,'admin')")
+    .run(t1, `문구 전문은 [[archive:${arch}]]에, 아티클 전문은 [[archive:${arch2}]]에 넣었습니다. 정리 문서는 [[wiki:${wiki}]]입니다.\n` +
+      `Copy: [[archive:${arch}]] · Article: [[archive:${arch2}]] · Wiki: [[wiki:${wiki}]].`);
+  db.prepare("INSERT INTO notices(title,body,created_by) VALUES('[데모/Demo] Agentyr에 오신 것을 환영합니다 · Welcome to Agentyr',?,'admin')")
+    .run(`에이전트 메뉴에서 첫 에이전트를 만들어 페어링을 시작하세요. 보관함 예시는 [[archive:${arch}]], 매직링크 사용법은 기능 메뉴의 [[feature:${magicFeature}]]를 보세요.\n` +
+      `Create your first agent in the Agents menu. Archive example: [[archive:${arch}]]; magic links: [[feature:${magicFeature}]].`);
 }
 if (process.env.SEED_DEMO === '1') seedDemo();
 

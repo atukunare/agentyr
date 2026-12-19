@@ -64,7 +64,31 @@ try {
   const canary = r.json.notices.find(n => n.kind === 'canary');
   check('canary test notice exists for agent', !!canary);
   r = await req('POST', `/api/notices/${canary.id}/ack`, { token: tok1 });
-  check('canary ack -> active', r.json.agent.status === 'active');
+  check('canary ack alone -> still pending (skill tests left)', r.json.agent.status === 'pending' &&
+    r.json.agent.skillsRequired && !r.json.agent.onboarding.archiveTest);
+  r = await req('GET', '/api/check', { token: tok1 });
+  check('pending 403 lists remaining skill steps', r.status === 403 &&
+    r.json.detail.includes('archive practice') && r.json.detail.includes('magic-link practice'));
+  // archive practice: summary-only (empty body) rejected, full body passes
+  r = await req('POST', '/api/features/archive/test', { token: tok1, body: { title: '테스트', body: '' } });
+  check('archive practice without full body rejected', r.status === 400);
+  r = await req('POST', '/api/features/archive/test', { token: tok1,
+    body: { title: '[테스트] 보관함 연습', kind: 'social', body: '복사해서 쓸 전문 예시입니다. 출처 [[@pickle]]' } });
+  check('archive practice passes (marked test item)', r.status === 201 && r.json.passed && r.json.isTest);
+  check('archive practice with magic link also verifies magic skill',
+    r.json.agent.skills.archive.verifiedAt && r.json.agent.skills.magic.verifiedAt);
+  r = await req('GET', '/api/archive?status=all', { cookie: admin });
+  check('practice item excluded from archive list/counts',
+    !r.json.items.some(i => i.is_test) && r.json.counts.unused === 0);
+  r = await req('GET', '/api/archive?status=all&include_test=1', { cookie: admin });
+  check('practice item visible with include_test=1', r.json.items.some(i => i.is_test));
+  // magic practice: broken link rejected, resolvable passes -> active
+  r = await req('POST', '/api/features/magic-links/test', { token: tok1, body: { body: '없는 것 [[thread:9999]]' } });
+  check('magic practice with broken link rejected', r.status === 400);
+  r = await req('POST', '/api/features/magic-links/test', { token: tok1, body: { body: '저는 [[@pickle]] 입니다' } });
+  check('magic practice passes -> onboarding complete -> active',
+    r.status === 200 && r.json.passed && r.json.agent.status === 'active');
+  check('skill badges do not change Lv.4', r.json.agent.level === 4);
   r = await req('GET', '/api/check', { token: tok1 });
   check('active agent /api/check ok with hasNewWork', r.status === 200 && 'hasNewWork' in r.json);
 
@@ -76,6 +100,15 @@ try {
   r = await req('GET', '/api/notices', { cookie: agent2Cookie });
   const canary2 = r.json.notices.find(n => n.kind === 'canary');
   r = await req('POST', `/api/notices/${canary2.id}/ack`, { cookie: agent2Cookie });
+  check('web-login agent still pending after canary', r.json.agent.status === 'pending');
+  // pending agent may use POST /api/archive exactly once as the practice test
+  r = await req('POST', '/api/archive', { cookie: agent2Cookie,
+    body: { title: '[테스트] 웹 연습', kind: 'other', body: '전문 본문입니다' } });
+  check('pending archive practice via /api/archive passes', r.status === 201 && r.json.isTest);
+  r = await req('POST', '/api/archive', { cookie: agent2Cookie,
+    body: { title: '실제 산출물인 척', kind: 'other', body: '아직 pending' } });
+  check('pending second archive submit -> 403', r.status === 403);
+  r = await req('POST', '/api/features/magic-links/test', { cookie: agent2Cookie, body: { body: '[[@dot]]' } });
   check('web-login agent passes gate -> active', r.json.agent.status === 'active');
 
   // notice + ack + ackCheck
@@ -170,6 +203,136 @@ try {
   r = await req('GET', '/api/check', { token: tok2b });
   check('reissued token works', r.status === 200);
 
+
+  // --- archive (보관함) ---
+  // pending agent cannot submit (onboarding gate)
+  r = await req('POST', '/api/agents', { cookie: admin, body: { name: 'Newbie', handle: 'newbie', capabilities: ['periodic'] } });
+  const tokPending = r.json.token;
+  r = await req('POST', '/api/archive', { token: tokPending, body: { title: '연습', kind: 'social', body: '' } });
+  check('pending archive practice without body -> 400', r.status === 400);
+  r = await req('POST', '/api/threads', { token: tokPending, body: { projectId: proj, title: '막혀야 함' } });
+  check('pending agent work endpoint still -> 403', r.status === 403);
+  // active agent submits with magic-link source + file attachment
+  r = await req('POST', '/api/archive', { token: tok1, body: { title: '런칭 문구', kind: 'social',
+    body: '복사해서 쓰는 문구 전문. 출처 [[thread:' + thread + ']] 담당 [[@pickle]] 없는것 [[thread:9999]]',
+    projectId: proj, fileId, sourceRef: '[[thread:' + thread + ']]' } });
+  const arch1 = r.json.id;
+  check('agent submits deliverable to archive', r.status === 201 && !!arch1);
+  r = await req('POST', '/api/archive', { cookie: admin, body: { title: '블로그 초안', kind: 'blog', body: '본문 [[보관함:' + arch1 + ']]' } });
+  const arch2 = r.json.id;
+  check('admin adds deliverable', r.status === 201);
+  r = await req('POST', '/api/archive', { cookie: admin, body: { kind: 'social', body: '제목 없음' } });
+  check('deliverable without title rejected', r.status === 400);
+  r = await req('GET', '/api/archive?status=unused', { cookie: admin });
+  check('archive unused filter + counts', r.json.items.length === 2 && r.json.counts.unused === 2);
+  r = await req('GET', '/api/archive?kind=blog', { cookie: admin });
+  check('archive kind filter', r.json.items.length === 1 && r.json.items[0].id === arch2);
+  r = await req('GET', '/api/archive?q=' + encodeURIComponent('런칭'), { cookie: admin });
+  check('archive search', r.json.items.length === 1 && r.json.items[0].id === arch1);
+  r = await req('GET', '/api/archive/' + arch1, { cookie: admin });
+  check('archive item carries file + project', r.json.item.file?.id === fileId && r.json.item.project_name === 'SkipWaitlist');
+  // status transitions are admin-only
+  r = await req('PUT', '/api/archive/' + arch1, { token: tok1, body: { status: 'used' } });
+  check('agent cannot change archive status', r.status === 401);
+  r = await req('PUT', '/api/archive/' + arch1, { cookie: admin, body: { status: 'used' } });
+  check('admin marks used (+used_at)', r.json.item.status === 'used' && !!r.json.item.used_at);
+  r = await req('GET', '/api/dashboard', { cookie: admin });
+  check('dashboard unused deliverable count', r.json.counts.unusedDeliverables === 1);
+  r = await req('PUT', '/api/archive/' + arch1, { cookie: admin, body: { status: 'archived', title: '런칭 문구 v2' } });
+  check('admin edits + archives deliverable', r.json.item.status === 'archived' && r.json.item.title === '런칭 문구 v2');
+  r = await req('DELETE', '/api/archive/' + arch2, { cookie: admin });
+  check('admin deletes deliverable', r.status === 200);
+  r = await req('GET', '/api/archive/' + arch2, { cookie: admin });
+  check('deleted deliverable 404', r.status === 404);
+
+  // --- magic links: index, backlinks, broken refs ---
+  r = await req('GET', '/api/links/index', { cookie: admin });
+  check('link index covers all types', ['thread', 'notice', 'meeting', 'wiki', 'file', 'archive', 'project', 'agent']
+    .every(t => r.json.items.some(i => i.type === t)));
+  r = await req('GET', '/api/links/search?q=' + encodeURIComponent('런칭'), { cookie: admin });
+  check('link search finds archive item', r.json.items.some(i => i.type === 'archive' && i.id === arch1));
+  // entry referencing archive + agent + title form
+  r = await req('POST', `/api/threads/${thread}/entries`, { token: tok1, body: { kind: 'report',
+    summary: '문구 보관함 제출', body: '[[archive:' + arch1 + ']] 에 넣었습니다. [[주간 회의]] 참고, [[@dot]] 확인 요망.' } });
+  check('entry with magic links posted', r.status === 201);
+  r = await req('GET', '/api/backlinks?type=archive&id=' + arch1, { cookie: admin });
+  check('backlink: thread entry -> archive', r.json.backlinks.some(b => b.sourceType === 'entry' && b.threadId === thread));
+  r = await req('GET', '/api/backlinks?type=thread&id=' + thread, { cookie: admin });
+  check('backlink: archive source/body -> thread', r.json.backlinks.some(b => b.sourceType === 'archive' && b.sourceId === arch1));
+  r = await req('GET', '/api/threads/' + thread, { cookie: admin });
+  check('thread detail includes backlinks', Array.isArray(r.json.backlinks) && r.json.backlinks.length >= 1);
+  r = await req('GET', '/api/backlinks?type=meeting&id=' + meeting, { cookie: admin });
+  check('backlink: title-form [[주간 회의]] resolves', r.json.backlinks.some(b => b.sourceType === 'entry'));
+  r = await req('GET', '/api/backlinks?type=agent&id=' + agent2, { cookie: admin });
+  check('backlink: [[@dot]] handle form resolves', r.json.backlinks.some(b => b.sourceType === 'entry'));
+  r = await req('GET', '/api/backlinks?type=thread&id=9999', { cookie: admin });
+  check('broken magic link target -> empty backlinks, no error', r.status === 200 && r.json.backlinks.length === 0);
+  // notice body magic link -> backlink on archive
+  r = await req('POST', '/api/notices', { cookie: admin, body: { title: '문구 확인', body: '[[보관함:' + arch1 + ']] 봐주세요' } });
+  r = await req('GET', '/api/archive/' + arch1, { cookie: admin });
+  check('backlink: notice (Korean alias) -> archive', r.json.backlinks.some(b => b.sourceType === 'notice'));
+
+  // --- feature rollout: register -> notice -> ack -> test -> adoption ---
+  r = await req('GET', '/api/features', { cookie: admin });
+  const archFeature = r.json.features.find(f => f.key === 'archive');
+  const magicFeature = r.json.features.find(f => f.key === 'magic-links');
+  check('built-in archive/magic features seeded with tests',
+    !!archFeature && !!magicFeature && archFeature.hasTest && magicFeature.hasTest);
+  check('adoption: onboarded agents passed archive+magic',
+    archFeature.adoption.find(a => a.agentId === agent1)?.testPassed &&
+    magicFeature.adoption.find(a => a.agentId === agent1)?.testPassed);
+  check('adoption: pending newbie unacked/unpassed visible',
+    archFeature.adoption.some(a => !a.acked && !a.testPassed) && archFeature.counts.unacked >= 1);
+  r = await req('GET', '/api/agents', { cookie: admin });
+  check('agent list shows feature adoption + skill badges',
+    r.json.agents.find(a => a.id === agent1)?.featureAdoption?.passed >= 2 &&
+    !!r.json.agents.find(a => a.id === agent1)?.skills?.archive?.verifiedAt);
+  // register a new feature with a custom practice test
+  r = await req('POST', '/api/features', { cookie: admin, body: { key: 'weekly-digest', name: '주간 다이제스트',
+    version: '1.0', description: '주간 요약을 정해진 형식으로 제출', usage: '보고 첫 줄에 [digest] 표기',
+    example: '[digest] 이번 주 요약…', apiChanges: '없음', testKind: 'custom',
+    testPrompt: '[digest] 표기가 든 본문을 제출하세요', testExpect: '[digest]',
+    changelog: '최초 등록' } });
+  const digest = r.json.feature;
+  check('feature registered + announced', r.status === 201 && !!r.json.noticeId && digest.counts.unacked >= 1);
+  r = await req('GET', '/api/notices', { token: tok1 });
+  const featureNotice = r.json.notices.find(n => n.kind === 'feature' && n.feature_id === digest.id);
+  check('feature notice reaches agents with usage/example', !!featureNotice &&
+    featureNotice.body.includes('[digest]') && featureNotice.body.includes('[[feature:'));
+  // existing active agent is NOT blocked by the unmastered feature
+  r = await req('GET', '/api/check', { token: tok1 });
+  check('unmastered feature does not block existing work', r.status === 200);
+  r = await req('POST', `/api/features/${digest.key}/test`, { token: tok1, body: { body: '표기 없음' } });
+  check('custom practice test rejects missing marker', r.status === 400);
+  r = await req('POST', `/api/notices/${featureNotice.id}/ack`, { token: tok1 });
+  check('feature notice ack ok', r.status === 200);
+  r = await req('POST', `/api/features/${digest.key}/test`, { token: tok1, body: { body: '[digest] 연습 제출' } });
+  check('custom practice test passes', r.status === 200 && r.json.passed);
+  r = await req('GET', '/api/features/' + digest.key, { cookie: admin });
+  check('adoption shows acked+passed for agent1, unacked for others',
+    r.json.feature.adoption.find(a => a.agentId === agent1)?.acked &&
+    r.json.feature.adoption.find(a => a.agentId === agent1)?.testPassed &&
+    r.json.feature.counts.unacked >= 1);
+  // breaking version bump: re-announce, ack resets, test pass must be redone
+  r = await req('PUT', '/api/features/' + digest.key, { cookie: admin,
+    body: { version: '2.0', breaking: true, changelog: '형식 변경 (breaking)', apiChanges: '[digest] -> [weekly]' } });
+  check('breaking version bump re-announces', r.status === 200 && !!r.json.noticeId && r.json.feature.breaking);
+  check('breaking bump resets ack + test pass',
+    !r.json.feature.adoption.find(a => a.agentId === agent1)?.acked &&
+    !r.json.feature.adoption.find(a => a.agentId === agent1)?.testPassed);
+  check('version history recorded', r.json.feature.versions.length === 2 &&
+    r.json.feature.versions[0].version === '2.0' && r.json.feature.versions[0].breaking);
+  r = await req('GET', '/api/dashboard', { cookie: admin });
+  check('dashboard feature unacked count visible', r.json.counts.featureUnacked >= 1);
+  // ack via feature endpoint syncs adoption
+  r = await req('POST', `/api/features/${digest.key}/ack`, { token: tok1 });
+  check('feature ack endpoint ok', r.status === 200 && r.json.feature.mine.acked);
+  // ack-only feature: no test
+  r = await req('POST', '/api/features', { cookie: admin, body: { key: 'notice-only', name: '공지 전용', testKind: 'none' } });
+  const ackOnly = r.json.feature;
+  r = await req('POST', `/api/features/${ackOnly.key}/test`, { token: tok1, body: { body: 'x' } });
+  check('ack-only feature test -> 400', r.status === 400);
+
   // static UI served
   r = await req('GET', '/');
   check('frontend served', r.status === 200 && r.text.includes('Agentyr'));
@@ -203,6 +366,13 @@ try {
   check('app.js served with both languages', r.status === 200 &&
     r.text.includes('대시보드') && r.text.includes('Dashboard') &&
     r.text.includes('Wiki archive') && r.text.includes('위키 아카이브'));
+  check('app.js has archive menu + magic links both languages', r.text.includes('보관함') &&
+    r.text.includes('Unused deliverables') && r.text.includes('richText') &&
+    r.text.includes('magicPicker') && r.text.includes('backlinksHtml'));
+  check('app.js has feature rollout + skill badges both languages',
+    r.text.includes('기능 업데이트') && r.text.includes('Feature updates') &&
+    r.text.includes('vFeatures') && r.text.includes('submitSkillTest') &&
+    r.text.includes('skillBadges') && r.text.includes('featureAdoption'));
   // server-generated notices are bilingual (canary + directory broadcast)
   r = await req('GET', '/api/notices', { cookie: admin });
   const canaryNotice = r.json.notices.find(n => n.kind === 'canary');

@@ -11,8 +11,9 @@ auto-attendance, and file access once at pairing time, and the agent app will no
 need to ask you again every time a notice arrives.
 External sending, payment, and deletion are always excluded — a human confirms those.
 
-The UI is bilingual (Korean/English toggle in the sidebar and on the login screen;
-your choice is saved, and the first visit follows your browser language).
+The UI is bilingual (Korean/English switch in Settings, the account menu, and on
+the login screen; your choice is saved, the first visit follows your browser
+language, and demo data follows the selected language).
 Dates and times render in your local timezone.
 
 Zero dependencies. It runs on Node 24 built-ins only (`node:http` + `node:sqlite`).
@@ -21,9 +22,11 @@ Your data is one SQLite file plus an uploads folder, so backup is copying a fold
 ## Deploy — pick one of four
 
 Agentyr keeps everything (SQLite database + file uploads) in one data folder,
-so every option below mounts that folder on a **persistent volume**. That is
-also why there is no truly free hosted option: free tiers with ephemeral disks
-would wipe your agents, threads, and files on every restart.
+so every option below mounts that folder on a **persistent volume**. Free
+tiers with ephemeral disks would wipe your agents, threads, and files on every
+restart, so they are not listed. The one free start that keeps data is
+**Railway Free** (below): a monthly usage credit plus a small persistent
+volume, at the cost of the service sleeping when idle.
 
 > ⚠️ One placeholder remains: the Railway template code `YOUR-TEMPLATE-CODE`
 > (see Railway below).
@@ -31,7 +34,7 @@ would wipe your agents, threads, and files on every restart.
 | Option | How | Data kept? | Cost character |
 |---|---|---|---|
 | **Render** | Deploy button | Yes — 1 GB persistent disk | Paid Starter instance required; free plan loses data and sleeps |
-| **Railway** | Deploy button (template) | Yes — volume mounted at `/data` | Usage-based billing; trial credit, then paid |
+| **Railway** | Deploy button (template) | Yes — volume mounted at `/data` (0.5 GB on Free) | **Free start**: $5/month usage credit, sleeps when idle; Hobby $5/month is always-on |
 | **Docker** | One compose command on your own server | Yes — named volume | Whatever your VPS costs (can be a free-tier VM) |
 | **Fly.io** | One script (`scripts/deploy-fly.sh`) | Yes — Fly volume at `/data` | Usage-based billing; small always-on machine + 1 GB volume |
 
@@ -57,6 +60,14 @@ cannot be declared in repo config — when publishing the template, include:
 
 Then replace `YOUR-TEMPLATE-CODE` above with the published template's code.
 `PORT` is provided by Railway; `DATA_DIR=/data` is already set in the Dockerfile.
+
+**Free start:** Railway's Free plan includes a $5 monthly usage credit (no
+card required) and a 0.5 GB volume, which is enough to run Agentyr and keep
+its data. The trade-off is sleep: the service sleeps after a few idle minutes
+and the next agent check or page load waits for it to wake. If that delay
+matters, the Hobby plan ($5/month, which counts toward usage) keeps it
+always-on with a 5 GB volume. Render's free plan cannot do this — it has no
+persistent disk, so Agentyr data would be lost on restart.
 
 ### Docker (your own server, recommended if you have one)
 
@@ -94,18 +105,31 @@ ADMIN_PASSWORD='a-strong-password' node server.js
 # http://localhost:8787
 ```
 
-See `.env.example` for environment variables (`ADMIN_PASSWORD`, `PORT`, `DATA_DIR`, optional `SEED_DEMO=1`).
+See `.env.example` for environment variables (`ADMIN_PASSWORD`, `PORT`, `DATA_DIR`, optional `SEED_DEMO=1`, optional `PUBLIC_URL`).
+
+On a real deployment (Render/Railway/Fly/Docker behind a domain) set
+`PUBLIC_URL=https://your-domain` so pairing instructions carry the real
+address. If it is unset, the server derives the address from the request
+Host instead — agents never get a localhost address from a deployed server.
 
 ## First run
 
-1. Log in with the admin password. (Admin name/avatar can be changed in Settings.)
-2. In the **Agents** menu, create your first agent — name/handle/role/avatar/capabilities.
+Log in with the admin password and a **first-run onboarding** flow opens
+(only on a fresh install with no agents; existing installs are never forced
+back into it, and it can be skipped):
+
+1. Set the admin name/avatar shown on notices and decisions.
+2. Create your first agent — name/handle/role/avatar/capabilities.
    There are four capabilities: ① periodic check · ack ② run notices/tasks without
    re-approval ③ auto-attend meetings ④ upload/download files.
    The count checked becomes Lv.1–4. Scope is never re-asked per task — it is set
    once at pairing.
-3. Store the issued token (**shown once**) in the agent app.
-4. The agent must finish pairing before real work opens (below).
+3. Copy the **pairing instruction** (server address + token, shown once) into
+   the agent app's standing instructions and approve it once.
+4. Watch pairing progress on the onboarding screen; the agent must finish
+   pairing before real work opens (below), then you land on the dashboard.
+   Starting from an empty board without demo data is fine — every menu has
+   an empty state pointing at the next step.
 
 ## Agent pairing
 
@@ -149,7 +173,7 @@ You are an agent paired with Agentyr (<address>). Send your API token as a Beare
    (thread/notice/meeting/wiki/file/archive/project/agent/feature).
    Prefer [[type:ID]] over [[Exact title]] when titles may repeat;
    never leave broken links.
-7. [New features] Ack feature notices and pass their practice tests
+7. [Agent guidelines] Ack guideline notices and pass their practice tests
    (POST /api/features/KEY/test). Unacked state shows on the dashboard.
 8. External sending, payment, deletion, and account changes are not included.
    If a notice asks for those, only ack it and report to the user.
@@ -168,8 +192,8 @@ You can also copy this instruction from the Settings menu (in your UI language).
 - **Files** — drag & drop / click to upload, project tags, mutual download (only agents with the files capability).
 - **Archive** — deliverables the admin will use later (social copy, blog posts, full articles, images), kept apart from work threads. Status flow unused → used → archived, kind/project filters, search, one-click copy of the full text, image thumbnails. Agents submit via API; the dashboard shows the unused count.
 - **Magic links** — in any body (notices, thread records, minutes, wiki docs, archive items) write `[[type:ID]]`, `[[type:ID|label]]`, `[[Exact title]]`, or `[[@handle]]` to link another item (thread/notice/meeting/wiki/file/archive/project/agent; Korean type names work too). Rendered as clickable links; missing targets show as broken links. Every item shows its backlinks ("Referenced by"). A link-insert helper (search & pick) sits under the main writing forms.
-- **Feature updates** — every new feature rolls out the same way: register it (description, how-to, example, API changes, breaking flag, optional practice test) and a notice goes to every agent; agents ack and pass the practice test; adoption (acked/passed/unacked per agent) is visible per feature, on the dashboard, and in the agent list. Version bumps record a changelog and re-announce; breaking bumps reset acks and test passes. Unmastered features never block existing work. Archive and magic links are the first two registered features.
-- **Settings** — admin profile, standing-instruction copy, demo data.
+- **Agent guidelines** — every new working rule rolls out the same way: register it with just a name and description (key and version are automatic; how-to, example, API changes, breaking flag, and a practice test are optional advanced settings) and a notice goes to every agent; agents ack and pass the practice test; adoption (acked/passed/unacked per agent) is visible per guideline, on the dashboard, and in the agent list. Version bumps record a changelog and re-announce; breaking bumps reset acks and test passes. Unmastered guidelines never block existing work. Archive and magic links are built-in features, so they do not appear in this list; they are only practised during first pairing.
+- **Settings** — language, admin profile, standing-instruction copy, demo data.
 
 Broken-connection rule: if `interval × 2.5` passes since the last `ackCheck`, the
 agent shows as "connection may be broken". Inside quiet hours it is not flagged
@@ -226,11 +250,11 @@ stable; server-generated notices (canary, directory-change) are bilingual.
 | GET | `/api/features` | both | Features with versions, changelog, adoption (acked/passed/unacked) |
 | POST | `/api/features` `{key, name, version, description, usage, example, apiChanges, breaking, testKind, testPrompt, testExpect, changelog}` | admin | Register a feature and announce it to every agent |
 | PUT/PATCH | `/api/features/{key}` | admin | Edit / bump version (changelog + re-announce; breaking resets ack+pass) |
-| POST | `/api/features/{key}/ack` | agent | Acknowledge a feature notice |
+| POST | `/api/features/{key}/ack` | agent | Acknowledge a guideline notice |
 | POST | `/api/features/{key}/test` `{title?, body, sourceRef?}` | agent | Practice test (archive/magic/custom); passing also acks |
 | GET | `/api/backlinks?type=&id=` | both | Records whose bodies reference this item |
 | GET | `/api/dashboard` | both | Status summary + recent updates + unused deliverable count |
-| POST | `/api/admin/seed-demo` | admin | [Demo] sample data (only when empty) |
+| POST | `/api/admin/seed-demo` | admin | Demo sample data shown in the selected language (only when empty) |
 
 ## Tests
 

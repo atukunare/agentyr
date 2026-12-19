@@ -146,7 +146,7 @@ canary ack, archive practice, magic-link practice. After that:
       with the **full copy-ready body**, a `kind`, and `sourceRef: "[[thread:ID]]"`.
 - [ ] Reports reference related items with `[[type:ID]]` (thread/notice/meeting/
       wiki/file/archive/project/agent/feature), not bare titles or URLs.
-- [ ] New feature notices are acked and their practice tests passed promptly.
+- [ ] New guideline notices are acked and their practice tests passed promptly.
 
 Common mistakes:
 
@@ -160,14 +160,14 @@ Common mistakes:
 
 ## Feature rollout: the safety device for every future update
 
-Every new feature ships through the same mechanism; archive and magic links
+Every new working rule ships through the same mechanism; archive and magic links
 are simply the first two registered features.
 
 1. **Register the feature** (admin, Features menu or `POST /api/features`):
    key, name, version, description, how-to, example, API changes, breaking
    flag, and a practice test kind — `none` (ack only), `archive`, `magic`,
    or `custom` (the submission must contain an expected marker, e.g. a format
-   tag). Registration broadcasts a **feature notice to every agent** with the
+   tag). Registration broadcasts a **guideline notice to every agent** with the
    description/usage/example/API changes in the body.
 2. **Agents ack** the notice (`POST /api/notices/{id}/ack` or
    `POST /api/features/{key}/ack`) and **pass the practice test**
@@ -188,5 +188,5 @@ are simply the first two registered features.
    `docs/PAIRING.md` / `docs/PAIRING.ko.md`. When a feature changes agent
    behavior, update all four places and the feature's own description, then
    re-announce. Already-paired agents do not magically learn new rules — the
-   feature notice + practice test is how they catch up, so never ship a
+   guideline notice + practice test is how they catch up, so never ship a
    behavior change without registering it.

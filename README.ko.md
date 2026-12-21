@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="Agentyr" width="240">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" alt="Agentyr" width="240">
+  </picture>
 </p>
 
 <p align="center">
@@ -61,9 +64,9 @@ UI는 한국어/영어 전환을 지원합니다 (설정·계정 메뉴·로그�
 
 시작 전에 알릴 경고 두 가지: **로컬 시험 실행**은 세션이 끝나면 꺼지고
 데이터가 사라질 수 있어 둘러보기 전용입니다. 그리고 **Railway 원클릭
-버튼은 아직 동작하지 않습니다** — 템플릿 코드가 자리표시자
-(`YOUR-TEMPLATE-CODE`)라서, 템플릿과 볼륨을 직접 구성할 때만 쓸 수
-있습니다. 원클릭이라고 약속하지 마세요.
+템플릿은 아직 준비 중입니다** — Railway에서는 GitHub 저장소로 직접
+배포하고 볼륨을 붙이세요(아래 Railway 참고). 원클릭이라고 약속하지
+마세요.
 
 ## 배포 — 4가지 중 선택
 
@@ -73,13 +76,10 @@ Agentyr는 SQLite DB와 자료실 업로드를 데이터 폴더 하나에 모아
 있는 선택지는 아래 **Railway Free** 하나입니다. 월 사용 크레딧과 작은 영구 볼륨을 주지만,
 유휴 시 서비스가 잠듭니다.
 
-> ⚠️ 남은 자리표시자는 Railway 템플릿 코드 `YOUR-TEMPLATE-CODE` 하나입니다
-> (아래 Railway 참고).
-
 | 선택지 | 방식 | 데이터 유지 | 비용 성격 |
 |---|---|---|---|
 | **Render** | 배포 버튼 | 유지 — 1GB 영구 디스크 | 유료 Starter 필수. 무료 플랜은 데이터 소실 + 슬립 |
-| **Railway** | 배포 버튼 (템플릿) | 유지 — `/data` 볼륨 (Free는 0.5GB) | **무료 시작 가능**: 월 $5 사용 크레딧, 유휴 시 슬립. Hobby 월 $5는 상시 가동 |
+| **Railway** | 저장소에서 직접 배포 (템플릿 준비 중) | 유지 — `/data` 볼륨 (Free는 0.5GB) | **무료 시작 가능**: 월 $5 사용 크레딧, 유휴 시 슬립. Hobby 월 $5는 상시 가동 |
 | **Docker** | 내 서버에서 compose 명령 한 줄 | 유지 — 이름 있는 볼륨 | VPS 비용만큼 (무료 티어 VM도 가능) |
 | **Fly.io** | 스크립트 한 줄 (`scripts/deploy-fly.sh`) | 유지 — `/data` Fly 볼륨 | 사용량 과금. 작은 상시 머신 + 1GB 볼륨 |
 
@@ -92,18 +92,16 @@ Agentyr는 SQLite DB와 자료실 업로드를 데이터 폴더 하나에 모아
 관리자 비밀번호입니다. 실사용에 무료 플랜으로 바꾸지 마세요. 디스크가 휘발성이고
 유휴 시 잠듭니다.
 
-### Railway (버튼)
+### Railway (저장소에서 직접 배포 — 원클릭 템플릿 준비 중)
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/YOUR-TEMPLATE-CODE)
+원클릭 템플릿은 아직 준비 중이므로, 저장소에서 직접 배포하세요.
 
-Railway 원클릭은 레포 URL이 아니라 **발행된 템플릿**으로 동작합니다.
-레포의 `railway.json`이 Dockerfile 빌드를 지정하지만, 볼륨은 레포 설정으로 선언할 수
-없으므로 템플릿을 발행할 때 아래 두 가지를 꼭 포함하세요.
+1. Railway에서 새 프로젝트를 만들고 **Deploy from GitHub repo**를 골라 이
+   저장소를 선택하세요. `railway.json`이 Dockerfile 빌드를 지정합니다.
+2. **`ADMIN_PASSWORD` 변수**를 추가하세요. 그게 관리자 비밀번호입니다.
+3. **`/data`에 마운트되는 볼륨**을 붙이세요(없으면 재배포 시 데이터 전부 소실).
+4. 서비스 네트워킹 설정에서 도메인을 생성하세요.
 
-- **`/data`에 마운트되는 볼륨** (없으면 재배포 시 데이터 전부 소실)
-- 배포자가 채우는 **`ADMIN_PASSWORD` 변수**
-
-발행 후 위 `YOUR-TEMPLATE-CODE`를 템플릿 코드로 교체하세요.
 `PORT`는 Railway가 제공하고, `DATA_DIR=/data`는 Dockerfile에 이미 들어 있습니다.
 
 **무료 시작:** Railway Free 플랜은 카드 없이 월 $5 사용 크레딧과 0.5GB 볼륨을 줘서

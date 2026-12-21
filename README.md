@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="Agentyr" width="240">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" alt="Agentyr" width="240">
+  </picture>
 </p>
 
 <p align="center">
@@ -66,9 +69,9 @@ that agent app). Stop mid-way only for input only the user can give
 
 Two warnings to give before starting, not after: a **local trial run** stops
 when the session ends and its data can be lost, so it is for looking around
-only. And the **Railway one-click button is not live yet** — the template
-code is still a placeholder (`YOUR-TEMPLATE-CODE`); Railway works only if
-you set up the template/volume yourself, so do not promise one-click there.
+only. And the **Railway one-click template is still being prepared** —
+on Railway, deploy from the GitHub repo and attach the volume yourself
+(see Railway below); do not promise one-click there.
 
 ## Deploy — pick one of four
 
@@ -79,13 +82,10 @@ restart, so they are not listed. The one free start that keeps data is
 **Railway Free** (below): a monthly usage credit plus a small persistent
 volume, at the cost of the service sleeping when idle.
 
-> ⚠️ One placeholder remains: the Railway template code `YOUR-TEMPLATE-CODE`
-> (see Railway below).
-
 | Option | How | Data kept? | Cost character |
 |---|---|---|---|
 | **Render** | Deploy button | Yes — 1 GB persistent disk | Paid Starter instance required; free plan loses data and sleeps |
-| **Railway** | Deploy button (template) | Yes — volume mounted at `/data` (0.5 GB on Free) | **Free start**: $5/month usage credit, sleeps when idle; Hobby $5/month is always-on |
+| **Railway** | Deploy from repo (template coming) | Yes — volume mounted at `/data` (0.5 GB on Free) | **Free start**: $5/month usage credit, sleeps when idle; Hobby $5/month is always-on |
 | **Docker** | One compose command on your own server | Yes — named volume | Whatever your VPS costs (can be a free-tier VM) |
 | **Fly.io** | One script (`scripts/deploy-fly.sh`) | Yes — Fly volume at `/data` | Usage-based billing; small always-on machine + 1 GB volume |
 
@@ -98,18 +98,19 @@ at `/data`, and `DATA_DIR=/data`. During deploy you will be asked for
 `ADMIN_PASSWORD` — that is your admin password. Do not switch to the free
 plan for real use: its disk is ephemeral and the service sleeps when idle.
 
-### Railway (button)
+### Railway (deploy from repo — one-click template coming)
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/YOUR-TEMPLATE-CODE)
+The one-click template is still being prepared, so deploy from the repo
+directly:
 
-Railway one-click works through a **published template**, not a raw repo URL.
-`railway.json` in this repo makes Railway build the `Dockerfile`, but a volume
-cannot be declared in repo config — when publishing the template, include:
+1. In Railway, create a new project and choose **Deploy from GitHub repo**,
+   then select this repository. `railway.json` makes Railway build the
+   `Dockerfile`.
+2. Add an **`ADMIN_PASSWORD` variable** — that is your admin password.
+3. Attach a **volume mounted at `/data`** (without it, all data is lost on
+   redeploy).
+4. Generate a domain under the service's networking settings.
 
-- a **volume mounted at `/data`** (without it, all data is lost on redeploy), and
-- an **`ADMIN_PASSWORD` variable** the deployer fills in.
-
-Then replace `YOUR-TEMPLATE-CODE` above with the published template's code.
 `PORT` is provided by Railway; `DATA_DIR=/data` is already set in the Dockerfile.
 
 **Free start:** Railway's Free plan includes a $5 monthly usage credit (no

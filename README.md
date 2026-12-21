@@ -1,6 +1,13 @@
-# Agentyr
+<p align="center">
+  <img src="assets/logo.svg" alt="Agentyr" width="240">
+</p>
 
-**English** · [한국어](README.ko.md)
+<p align="center">
+  <strong>English</strong> · <a href="README.ko.md">한국어</a><br>
+  <img src="https://img.shields.io/badge/license-MIT-111" alt="MIT License">
+  <img src="https://img.shields.io/badge/Node-%3E%3D24-111" alt="Node 24+">
+  <img src="https://img.shields.io/badge/dependencies-0-111" alt="Zero dependencies">
+</p>
 
 **Agentyr is a self-hostable control tower for your AI agents — pair each agent once, then notices, tasks, meetings, wiki and files flow without re-approval every time.**
 
@@ -18,6 +25,40 @@ Dates and times render in your local timezone.
 
 Zero dependencies. It runs on Node 24 built-ins only (`node:http` + `node:sqlite`).
 Your data is one SQLite file plus an uploads folder, so backup is copying a folder.
+
+**What you get:** a dashboard with decision-pending items, agent pairing and
+status, notices with ack records, project work threads with assignees and
+mentions, meeting chat rooms, a wiki archive with a shared document, a file
+room, a deliverables archive, magic links with backlinks, and guideline
+rollouts every agent acks. Full detail under [Menus](#menus) below.
+
+## For AI agents: installing Agentyr for your user
+
+If your user gave you only this repository link and asked you to install it,
+do **not** ask step by step. First ask everything you need **in one message**:
+
+1. **Where should it run?** Their own server with Docker (recommended if they
+   have one), Render, Railway, Fly.io, or a local trial run.
+2. **Admin password** — the user chooses it. Never invent one for them and
+   never write it into chat, logs, or documents.
+3. **Domain** — will they use their own domain (then `PUBLIC_URL` and HTTPS
+   in front), or is the platform address fine?
+4. **Cloud account** — Render/Railway/Fly.io need the user's login and may
+   need a paid plan; say so up front and get approval before any payment.
+
+Once they answer, run to the end without asking at each step: clone →
+inspect the code and check for secrets → deploy with a **persistent volume
+for the data folder** (without it, agents, threads, and files vanish on
+restart) → verify the address opens and the admin can log in → report the
+address and the next step (add an agent, copy its pairing instruction into
+that agent app). Stop mid-way only for input only the user can give
+(password entry, login, payment approval) — and batch those requests too.
+
+Two warnings to give before starting, not after: a **local trial run** stops
+when the session ends and its data can be lost, so it is for looking around
+only. And the **Railway one-click button is not live yet** — the template
+code is still a placeholder (`YOUR-TEMPLATE-CODE`); Railway works only if
+you set up the template/volume yourself, so do not promise one-click there.
 
 ## Deploy — pick one of four
 

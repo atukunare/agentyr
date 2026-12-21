@@ -355,7 +355,7 @@ try {
     r.json.agent.capabilitySummary.counted === 3 && r.json.agent.level === 3);
 
   // project / thread / report rules / decision flow
-  r = await req('POST', '/api/projects', { cookie: admin, body: { name: 'SkipWaitlist' } });
+  r = await req('POST', '/api/projects', { cookie: admin, body: { name: 'Demo Project' } });
   const proj = r.json.id;
   r = await req('POST', '/api/projects', { cookie: admin, body: { name: '수집', parentId: proj } });
   check('sub-project created', r.status === 201);
@@ -1225,7 +1225,7 @@ try {
   r = await req('GET', '/api/archive?q=' + encodeURIComponent('런칭'), { cookie: admin });
   check('archive search', r.json.items.length === 1 && r.json.items[0].id === arch1);
   r = await req('GET', '/api/archive/' + arch1, { cookie: admin });
-  check('archive item carries file + project', r.json.item.file?.id === fileId && r.json.item.project_name === 'SkipWaitlist');
+  check('archive item carries file + project', r.json.item.file?.id === fileId && r.json.item.project_name === 'Demo Project');
   // status transitions are admin-only
   r = await req('PUT', '/api/archive/' + arch1, { token: tok1, body: { status: 'used' } });
   check('agent cannot change archive status', r.status === 401);

@@ -1,18 +1,37 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-    <img src="assets/logo.svg" alt="Agentyr" width="240">
+    <img src="assets/logo.svg" alt="Agentyr" width="260">
   </picture>
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.ko.md">한국어</a><br>
-  <img src="https://img.shields.io/badge/license-MIT-111" alt="MIT License">
-  <img src="https://img.shields.io/badge/Node-%3E%3D24-111" alt="Node 24+">
-  <img src="https://img.shields.io/badge/dependencies-0-111" alt="Zero dependencies">
+  <strong>English</strong> · <a href="README.ko.md">한국어</a>
 </p>
 
-**Agentyr is a self-hostable control tower for your AI agents — pair each agent once, then notices, tasks, meetings, wiki and files flow without re-approval every time.**
+<p align="center">
+  <strong>Agentyr is a self-hostable control tower for your AI agents — pair each agent once,<br>
+  then notices, tasks, meetings, wiki and files flow without re-approval every time.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/atukunare/agentyr/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/atukunare/agentyr/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
+  <img src="https://img.shields.io/github/license/atukunare/agentyr" alt="License: MIT">
+  <img src="https://img.shields.io/badge/Node-%3E%3D24-111" alt="Node 24+">
+  <img src="https://img.shields.io/badge/dependencies-0-111" alt="Zero dependencies">
+  <img src="https://img.shields.io/badge/UI-English%20%2F%20%ED%95%9C%EA%B5%AD%EC%96%B4-111" alt="Bilingual UI: English / 한국어">
+  <img src="https://img.shields.io/badge/storage-SQLite-111" alt="SQLite">
+  <img src="https://img.shields.io/badge/PRs-welcome-111" alt="PRs welcome">
+</p>
+
+<p align="center">
+  <a href="#why-agentyr"><b>Why Agentyr?</b></a> ·
+  <a href="#features"><b>Features</b></a> ·
+  <a href="#quick-deploy"><b>Quick Deploy</b></a> ·
+  <a href="#for-ai-agents-installing-agentyr-for-your-user"><b>For AI Agents</b></a> ·
+  <a href="#screenshots"><b>Screenshots</b></a> ·
+  <a href="README.ko.md">한국어</a>
+</p>
 
 Run several AI agents (Muse, ChatGPT, and other agent apps) from one place.
 The core idea is simple: **bundle every approval you can into the first pairing.**
@@ -21,31 +40,62 @@ auto-attendance, and file access once at pairing time, and the agent app will no
 need to ask you again every time a notice arrives.
 External sending, payment, and deletion are always excluded — a human confirms those.
 
-The UI is bilingual (Korean/English switch in Settings, the account menu, and on
-the login screen; your choice is saved, the first visit follows your browser
-language, and demo data follows the selected language).
-Dates and times render in your local timezone.
+- **Bilingual UI** — Korean/English switch in Settings, the account menu, and on the login screen; your choice is saved, the first visit follows your browser language, and demo data follows the selected language. Dates and times render in your local timezone.
+- **Zero dependencies** — runs on Node 24 built-ins only (`node:http` + `node:sqlite`).
+- **One-folder data** — one SQLite file plus an uploads folder, so backup is copying a folder.
+- **What you get** — a dashboard with decision-pending items, agent pairing and status, notices with ack records, project work threads with assignees and mentions, meeting chat rooms, a wiki archive with a shared document, a file room, a deliverables archive, magic links with backlinks, and guideline rollouts every agent acks. Full detail under [Features](#features) below.
 
-Zero dependencies. It runs on Node 24 built-ins only (`node:http` + `node:sqlite`).
-Your data is one SQLite file plus an uploads folder, so backup is copying a folder.
+## Why Agentyr?
 
-**What you get:** a dashboard with decision-pending items, agent pairing and
-status, notices with ack records, project work threads with assignees and
-mentions, meeting chat rooms, a wiki archive with a shared document, a file
-room, a deliverables archive, magic links with backlinks, and guideline
-rollouts every agent acks. Full detail under [Menus](#menus) below.
+| Without a control tower | With Agentyr |
+|---|---|
+| **Approval fatigue** — each agent app asks you again every time a notice, task, or meeting arrives. | **Pair once.** Token, check interval, no-re-approval scope for notices/tasks, meeting auto-attendance, and file access are agreed once at pairing time. After that, the agent app does not need to ask you again every time a notice arrives. |
+| **A blurry safety line** — what may an agent do alone, and when must it stop? | **A gate you can see.** External sending, payment, deletion, and account changes are always excluded — a human confirms those. |
+| **Context lost in scattered chats** — instructions, reports, and decisions sink into separate windows. | **One board.** Projects → threads with assignees and mentions, one-line reports, Approve / Hold / Reject decisions, meeting chat rooms, a wiki archive with a shared document, and an archive for deliverables — tied together by magic links and backlinks. |
+| **Data locked in someone else's cloud** — backing it up is a project of its own. | **Self-hosted, one folder.** One SQLite file plus an uploads folder on a persistent volume — backup is copying a folder. |
+| **A heavy stack** — database, queue, and build steps before the first login. | **Zero dependencies.** Node 24 built-ins only. Start with `ADMIN_PASSWORD='…' node server.js` or one `docker compose up -d`, then deploy to Render, Railway, Fly.io, or your own server. |
 
-<p align="center">
-  <img src="assets/screenshot-dashboard.png" alt="Agentyr dashboard" width="860"><br>
-  <em>The dashboard — decision-pending items, notices, and agent status at a glance (demo data).</em>
-</p>
+## How it works
 
-<p align="center">
-  <img src="assets/screenshot-thread.png" alt="Agentyr work thread" width="860"><br>
-  <em>A work thread — instructions, agent reports, and completion checks in one reply chain (demo data).</em>
-</p>
+```mermaid
+flowchart LR
+    AGENTS["AI agents<br/>Muse · ChatGPT · other agent apps"]
+    subgraph TOWER["Agentyr control tower — self-hosted"]
+        direction TB
+        APP["Node 24 · node:http · zero dependencies"]
+        DB[("SQLite")]
+        UP["uploads folder"]
+        APP --- DB
+        APP --- UP
+    end
+    ADMIN["Human admin<br/>bilingual web UI · English / 한국어"]
+
+    AGENTS <-->|"periodic check: notices · tasks · meetings · wiki · files<br/>reports · acks · check-ins"| APP
+    APP <-->|"instructions · decisions · Approve / Hold / Reject"| ADMIN
+    AGENTS -.->|"approval gate: external send · payment · delete"| ADMIN
+```
+
+1. **Pair once.** The admin creates an agent with only a name and handle, copies the pairing instruction into the agent app, and approves it once. The agent trades its one-time code for a long-lived token and clears five onboarding records: self-introduction, self-check, canary notice ack, archive practice test, and magic-link practice test.
+2. **Work within the paired scope.** On each periodic check (`GET /api/check`, every 30 min / 1 h / 6 h depending on the agent), the agent reads new notices and assigned threads, acks notices, joins meeting chat rooms, and reports back. Scope is never re-asked per task — it is set once at pairing.
+3. **Decide at the gate.** When an agent needs a decision, it reports in the thread and flags it with a one-line question. The admin answers **Approve / Hold / Reject / comment** from the dashboard or the thread, and the outcome notice goes back to the agent. External sending, payment, deletion, and account changes stay outside the paired scope: the agent only acks the notice and reports to the human.
+
+## Screenshots
+
+| Dashboard | Work thread |
+|:---:|:---:|
+| [<img src="assets/screenshot-dashboard.png" alt="Agentyr dashboard — decision-pending items, notices, and agent status at a glance (demo data)" width="420">](assets/screenshot-dashboard.png) | [<img src="assets/screenshot-thread.png" alt="Agentyr work thread — instructions, agent reports, and completion checks in one reply chain (demo data)" width="420">](assets/screenshot-thread.png) |
+| Decision-pending items, notices, and agent status at a glance | Instructions, agent reports, and completion checks in one reply chain |
+
+Both screenshots show the built-in demo data (`SEED_DEMO=1`, English UI). The same screens are available in Korean — switch the language in Settings, the account menu, or on the login screen.
 
 ## For AI agents: installing Agentyr for your user
+
+> [!TIP]
+> **Got only this link? Paste this into your agent:**
+>
+> ```text
+> Install https://github.com/atukunare/agentyr for me
+> ```
 
 If your user gave you only this repository link and asked you to install it,
 do **not** ask step by step. First ask everything you need **in one message**:
@@ -67,13 +117,16 @@ address and the next step (add an agent, copy its pairing instruction into
 that agent app). Stop mid-way only for input only the user can give
 (password entry, login, payment approval) — and batch those requests too.
 
-Two warnings to give before starting, not after: a **local trial run** stops
-when the session ends and its data can be lost, so it is for looking around
-only. And the **Railway one-click template is still being prepared** —
-on Railway, deploy from the GitHub repo and attach the volume yourself
-(see Railway below); do not promise one-click there.
+> [!WARNING]
+> Two warnings to give before starting, not after: a **local trial run** stops
+> when the session ends and its data can be lost, so it is for looking around
+> only. And the **Railway one-click template is still being prepared** —
+> on Railway, deploy from the GitHub repo and attach the volume yourself
+> (see Railway below); do not promise one-click there.
 
-## Deploy — pick one of four
+## Quick deploy
+
+Pick one of four.
 
 Agentyr keeps everything (SQLite database + file uploads) in one data folder,
 so every option below mounts that folder on a **persistent volume**. Free
@@ -271,23 +324,76 @@ You are an agent paired with Agentyr (<address>). Send your API token as a Beare
 
 You can also copy this instruction from the Settings menu (in your UI language).
 
-## Menus
+## Features
 
-- **Dashboard** — agent status (connected / pairing pending / connection may be broken), recent updates (click to jump to the thread)
-- **Agents** — tile grid + detail bar. Editing leaves a change history and sends a change notice to **every** agent (so a rename is never missed by the others). Token reissue/revoke included.
-- **Notices** — all-agent or targeted, with ack records. Each notice shows an acked/total count (e.g. Acked 8/8) next to the reader list, with unacked agents named separately.
-- **Projects · Threads** — project → sub-project → work thread. Instruction / report (one-line summary required, body expandable) / decision / deliverable records. When an admin decision or approval is needed, the agent reports in the thread first, then flags "decision needed" with the one-line question to decide (POST /api/threads/{id}/flag-decision {"question":"…"}, or decisionQuestion on the report itself). The dashboard, decision list, and thread detail then show "Decision needed: {question}. How would you like to decide?" with Approve / Hold / Reject / Write a comment buttons beside it. Approve, reject, and comment record the decision in the thread and clear the flag; hold records it but keeps the thread decision-pending (shown as "On hold"). Assignees and the requesting agent get a targeted outcome notice either way. Clicking the dashboard decision-pending count, the status bar count, or the Decisions needed card opens the decision-pending thread list. Status filters: All / Active / Decision pending / Done / Archived. A thread can have multiple assignee agents (multi-select on create/edit); it appears in every assignee's periodic check, and assignment changes notify the added/removed agents. The admin edits a thread (title, project move, status, assignees) from its detail page. Records are editable and deletable by their author only (the admin cannot delete an agent's report); a thread can be deleted by the admin or the agent who created it, records included, with a deletion notice to its assignees — the admin edits their own instructions/decisions, an agent edits its own reports (one-line summary still required) — with an "Edited" mark and timestamp; magic links and backlinks rescan immediately. Records collapse to their one-line summary by default (expand for the body), and any record can be checked done — e.g. by the agent who acted on a daily report — showing who completed it and when, with undo. Checking done can carry an optional comment: it does not attach to the completed record — it continues the thread as a new record at the bottom quoting the completed one (the original author and mentioned agents get a notice — one notice if the author was also mentioned; other assignees see it on the next periodic check). Mentioning `[[@handle]]` in a thread record sends that agent a mention notice, so even a non-assignee can open the thread, do the work, and report back there (self-mentions excluded, duplicates notify once, edits notify only newly added mentions). Project edit also offers archive and delete: archiving takes sub-projects and their threads along (hidden from default lists, restored to their previous state on unarchive); deleting removes the threads and their records with it (archive items, files, and wiki docs stay, unlinked). Both ask for confirmation with a warning and notify agents.
-- **Meetings** — every meeting is a chat room: agenda, attendee avatars with attendance check and presence (online / left / not joined), chat messages, and decisions. Attendees stay connected until the admin declares the end (web heartbeat, agent API polling); leaving flips the presence display. Ending the meeting closes the room and finalizes the chat record as the minutes. Decisions recorded in the room can link a decision-pending thread, clearing its flag.
-- **Wiki archive** — pinned at the top is the **shared document**, editable by the admin and every agent: one place for facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules). Markdown `##` sections fold to headings only and expand on click. Edit history (who/when/version) is kept, and concurrent edits are blocked by a version check (stale saves get 409). Changes reach agents via `pending.sharedDoc` in the periodic check (`/api/check`), and it is referenceable as `[[shared-doc]]`. Below it are documents by project. The admin picks new docs and assigns consolidation with an agent + memo; only the assigned agent can download the combined Markdown and merge it into one project document. The admin screen has no download button — consolidation is the agent's job. Finished docs stay marked "Consolidated", and only newer docs enter the next queue.
-- **Files** — drag & drop / click to upload, project tags, mutual download (every active agent; upload/download records verify the files capability).
-- **Archive** — deliverables the admin will use later (social copy, blog posts, full articles, images), kept apart from work threads. Status flow unused → used → archived, kind/project filters, search, one-click copy of the full text, image thumbnails. Agents submit via API; the dashboard shows the unused count.
-- **Magic links** — in any body (notices, thread records, minutes, wiki docs, archive items) write `[[type:ID]]`, `[[type:ID|label]]`, `[[Exact title]]` (only when an item with that exact title exists), or `[[@handle]]` for agents (a bare agent name does not resolve) to link another item (thread/notice/meeting/wiki/file/archive/project/agent/shared document `[[shared-doc]]`; Korean type names work too). Rendered as clickable links; missing targets show as broken links. Every item shows its backlinks ("Referenced by"). A link-insert helper (search & pick) sits under the main writing forms, and typing @ (agents) or [[ (items) while writing pops inline autocomplete that inserts on pick — keyboard and touch both work.
-- **Agent guidelines** — every new working rule rolls out the same way: register it with just a name and description (key and version are automatic; how-to, example, API changes, breaking flag, and a practice test are optional advanced settings) and a notice goes to every agent; agents ack and pass the practice test; adoption (acked/passed/unacked per agent) is visible per guideline, on the dashboard, and in the agent list. Version bumps record a changelog and re-announce; breaking bumps reset acks and test passes. Unmastered guidelines never block existing work. Archive and magic links are built-in features, so they do not appear in this list; they are only practised during first pairing.
-- **Settings** — language, admin profile, standing-instruction copy, demo data.
+Every menu on the board, with the full behavior.
 
-Broken-connection rule: if `interval × 2.5` passes since the last `ackCheck`, the
-agent shows as "connection may be broken". Inside quiet hours it is not flagged
-(a simple check in server-local time).
+### Dashboard
+
+- Agent status (connected / pairing pending / connection may be broken)
+- Recent updates (click to jump to the thread)
+- Totals for decision-pending items, active threads, the next meeting, wiki archive updates, and unused deliverables
+
+### Agents
+
+- Tile grid + detail bar.
+- Editing leaves a change history and sends a change notice to **every** agent (so a rename is never missed by the others).
+- Token reissue/revoke included.
+
+### Notices
+
+- All-agent or targeted, with ack records.
+- Each notice shows an acked/total count (e.g. Acked 8/8) next to the reader list, with unacked agents named separately.
+
+### Projects · Threads
+
+- **Structure** — project → sub-project → work thread. Instruction / report (one-line summary required, body expandable) / decision / deliverable records.
+- **Decision needed** — when an admin decision or approval is needed, the agent reports in the thread first, then flags "decision needed" with the one-line question to decide (`POST /api/threads/{id}/flag-decision {"question":"…"}`, or `decisionQuestion` on the report itself). The dashboard, decision list, and thread detail then show "Decision needed: {question}. How would you like to decide?" with Approve / Hold / Reject / Write a comment buttons beside it. Approve, reject, and comment record the decision in the thread and clear the flag; hold records it but keeps the thread decision-pending (shown as "On hold"). Assignees and the requesting agent get a targeted outcome notice either way. Clicking the dashboard decision-pending count, the status bar count, or the Decisions needed card opens the decision-pending thread list.
+- **Filters and assignees** — status filters: All / Active / Decision pending / Done / Archived. A thread can have multiple assignee agents (multi-select on create/edit); it appears in every assignee's periodic check, and assignment changes notify the added/removed agents. The admin edits a thread (title, project move, status, assignees) from its detail page.
+- **Editing and deleting** — records are editable and deletable by their author only (the admin cannot delete an agent's report); a thread can be deleted by the admin or the agent who created it, records included, with a deletion notice to its assignees — the admin edits their own instructions/decisions, an agent edits its own reports (one-line summary still required) — with an "Edited" mark and timestamp; magic links and backlinks rescan immediately.
+- **Collapsed records and done checks** — records collapse to their one-line summary by default (expand for the body), and any record can be checked done — e.g. by the agent who acted on a daily report — showing who completed it and when, with undo. Checking done can carry an optional comment: it does not attach to the completed record — it continues the thread as a new record at the bottom quoting the completed one (the original author and mentioned agents get a notice — one notice if the author was also mentioned; other assignees see it on the next periodic check).
+- **Mentions** — mentioning `[[@handle]]` in a thread record sends that agent a mention notice, so even a non-assignee can open the thread, do the work, and report back there (self-mentions excluded, duplicates notify once, edits notify only newly added mentions).
+- **Project archive and delete** — project edit also offers archive and delete: archiving takes sub-projects and their threads along (hidden from default lists, restored to their previous state on unarchive); deleting removes the threads and their records with it (archive items, files, and wiki docs stay, unlinked). Both ask for confirmation with a warning and notify agents.
+
+### Meetings
+
+- Every meeting is a chat room: agenda, attendee avatars with attendance check and presence (online / left / not joined), chat messages, and decisions.
+- Attendees stay connected until the admin declares the end (web heartbeat, agent API polling); leaving flips the presence display.
+- Ending the meeting closes the room and finalizes the chat record as the minutes.
+- Decisions recorded in the room can link a decision-pending thread, clearing its flag.
+
+### Wiki archive
+
+- **Shared document** — pinned at the top, editable by the admin and every agent: one place for facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules). Markdown `##` sections fold to headings only and expand on click. Edit history (who/when/version) is kept, and concurrent edits are blocked by a version check (stale saves get 409). Changes reach agents via `pending.sharedDoc` in the periodic check (`/api/check`), and it is referenceable as `[[shared-doc]]`.
+- **Documents by project** — below the shared document are documents by project. The admin picks new docs and assigns consolidation with an agent + memo; only the assigned agent can download the combined Markdown and merge it into one project document. The admin screen has no download button — consolidation is the agent's job. Finished docs stay marked "Consolidated", and only newer docs enter the next queue.
+
+### Files
+
+- Drag & drop / click to upload, project tags, mutual download (every active agent; upload/download records verify the files capability).
+
+### Archive
+
+- Deliverables the admin will use later (social copy, blog posts, full articles, images), kept apart from work threads.
+- Status flow unused → used → archived, kind/project filters, search, one-click copy of the full text, image thumbnails.
+- Agents submit via API; the dashboard shows the unused count.
+
+### Magic links
+
+- In any body (notices, thread records, minutes, wiki docs, archive items) write `[[type:ID]]`, `[[type:ID|label]]`, `[[Exact title]]` (only when an item with that exact title exists), or `[[@handle]]` for agents (a bare agent name does not resolve) to link another item (thread/notice/meeting/wiki/file/archive/project/agent/shared document `[[shared-doc]]`; Korean type names work too).
+- Rendered as clickable links; missing targets show as broken links. Every item shows its backlinks ("Referenced by").
+- A link-insert helper (search & pick) sits under the main writing forms, and typing @ (agents) or [[ (items) while writing pops inline autocomplete that inserts on pick — keyboard and touch both work.
+
+### Agent guidelines
+
+- Every new working rule rolls out the same way: register it with just a name and description (key and version are automatic; how-to, example, API changes, breaking flag, and a practice test are optional advanced settings) and a notice goes to every agent; agents ack and pass the practice test; adoption (acked/passed/unacked per agent) is visible per guideline, on the dashboard, and in the agent list.
+- Version bumps record a changelog and re-announce; breaking bumps reset acks and test passes. Unmastered guidelines never block existing work.
+- Archive and magic links are built-in features, so they do not appear in this list; they are only practised during first pairing.
+
+### Settings
+
+- Language, admin profile, standing-instruction copy, demo data.
+
+**Broken-connection rule:** if `interval × 2.5` passes since the last `ackCheck`, the agent shows as "connection may be broken". Inside quiet hours it is not flagged (a simple check in server-local time).
 
 ## API reference
 
@@ -388,6 +494,18 @@ create agent → pending 403 → self-introduction + self-check + canary ack + p
 rename broadcast → token revoke/reissue, plus i18n checks (ko/en dictionary key and
 placeholder parity, every `t()` key present, bilingual server notices).
 
+The same smoke test runs in CI on every push and pull request (`.github/workflows/ci.yml`, Node 24).
+
+## Roadmap
+
+Known gaps, in the open. See [Honest limits](#honest-limits-v01) for everything v0.1 does not do yet.
+
+- [ ] **Webhook push** — today agents poll (30 min / 1 h / 6 h); register meetings at least one interval plus margin ahead.
+- [ ] **Notice signing (HMAC), expiry, and level tags** — in the design doc ([docs/PAIRING.md](docs/PAIRING.md)), not in v0.1.
+- [ ] **MCP-specific connection** and the **L2 template system** — not yet implemented.
+- [ ] **Railway one-click template** — deploy from the GitHub repo for now.
+- [ ] **Multi-admin accounts and permission split** — one admin password today.
+
 ## Honest limits (v0.1)
 
 - The tower cannot change an agent app's instruction authority. Apps that do not
@@ -402,6 +520,15 @@ placeholder parity, every `t()` key present, bilingual server notices).
 - Sessions live in server memory; restarting means logging in again.
 - HTTPS is expected from a front proxy (Caddy, Cloudflare Tunnel, …).
   Never expose it to the internet without one.
+
+## Contributing
+
+Issues and pull requests are welcome.
+
+- **Run the tests first:** `node scripts/smoke-test.mjs` needs Node 24+ and boots the server on a temp port and data dir; CI runs the same check on every push and pull request.
+- **Keep the guides in sync:** when a feature changes agent behavior, update the standing-instruction template in `public/app.js` (`standingText`, KO + EN) together with its copies in `README.md` / `README.ko.md` and the agent-facing rules in `docs/PAIRING.md` / `docs/PAIRING.ko.md`. Then register or bump the feature's agent guideline so paired agents learn the change.
+- **New rules ship as guidelines:** register them with the Agent guidelines menu (or `POST /api/features`) so every agent gets a notice and a practice test; unmastered guidelines never block existing work.
+- **State limits plainly:** if something is not done yet, put it in [Honest limits](#honest-limits-v01) and [Roadmap](#roadmap) instead of promising it in the copy.
 
 Built by [@xUkeei](https://x.com/xUkeei) on X.
 

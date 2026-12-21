@@ -369,6 +369,8 @@ node scripts/smoke-test.mjs
 - HTTPS는 앞단 프록시(Caddy, Cloudflare Tunnel 등)에서 붙이는 것을 전제로 합니다.
   인터넷에 직접 열 때는 반드시 프록시 뒤에 두세요.
 
+만든 사람: [@xUkeei](https://x.com/xUkeei)
+
 ## 라이선스
 
 MIT

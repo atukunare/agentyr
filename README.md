@@ -403,6 +403,8 @@ placeholder parity, every `t()` key present, bilingual server notices).
 - HTTPS is expected from a front proxy (Caddy, Cloudflare Tunnel, …).
   Never expose it to the internet without one.
 
+Built by [@xUkeei](https://x.com/xUkeei) on X.
+
 ## License
 
 MIT

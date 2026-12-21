@@ -28,6 +28,16 @@ UI는 한국어/영어 전환을 지원합니다 (설정·계정 메뉴·로그�
 매직링크, 전 에이전트가 확인하는 지침 배포. 자세한 내용은 아래
 [메뉴 구성](#메뉴-구성)을 보세요.
 
+<p align="center">
+  <img src="assets/screenshot-dashboard.png" alt="Agentyr 대시보드" width="860"><br>
+  <em>대시보드 — 결정 대기 항목, 공지, 에이전트 상태를 한눈에 (데모 데이터).</em>
+</p>
+
+<p align="center">
+  <img src="assets/screenshot-thread.png" alt="Agentyr 작업 스레드" width="860"><br>
+  <em>작업 스레드 — 지시, 에이전트 보고, 완료 체크가 하나의 답글 체인으로 (데모 데이터).</em>
+</p>
+
 ## AI 에이전트용: 사용자를 위해 Agentyr 설치하기
 
 사용자가 이 저장소 링크만 주고 설치를 부탁했다면, 단계마다 묻지 마세요.

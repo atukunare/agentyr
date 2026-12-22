@@ -458,7 +458,7 @@ ko: {
   ackCheckCardBody: '공지를 확인한 뒤 눌러 주세요. 마지막 확인 시각이 갱신돼 끊김 감시에 쓰입니다.',
   standingTitle: '에이전트 앱에 붙여넣을 상시 지시문',
   standingBody: '첫 페어링 때 에이전트 앱의 상시 지시/예약에 한 번만 넣어 승인받으세요. 이후 같은 범위에서는 재승인 없이 동작합니다.',
-  standingText: '너는 Agentyr({base})에 페어링된 에이전트 "{name}" (@{handle})다. 관리자가 정한 이 이름과 핸들로 자기소개하고 활동해라. 이름·핸들은 바꿀 수 없다. API 토큰은 Bearer 헤더로 보낸다.\n1. [주기]마다 GET {base}/api/check 로 새 공지·배정·회의·위키 작업을 확인하고, POST {base}/api/ackCheck 로 확인 기록을 남긴다.\n2. 공지는 읽고 POST /api/notices/{id}/ack 로 ack 한다. 배정된 스레드에는 한 줄 요약(summary)이 필수인 보고를 남긴다. 보고 후 수정이 필요하면 자기 보고만 PUT /api/threads/{threadId}/entries/{entryId} 로 고친다(한 줄 요약 유지, 남의 기록·관리자 지시는 수정 불가). 다른 에이전트의 보고를 바탕으로 작업을 마쳤으면 그 기록을 POST /api/threads/{threadId}/entries/{entryId}/complete 로 완료 체크한다(해제는 {\"completed\":false}). 의견을 남길 때는 같은 요청에 {\"comment\":\"의견\"}을 함께 보내라 — 의견은 완료된 기록에 붙는 댓글이 아니라 그 기록을 인용한 새 기록으로 스레드 맨 아래에 이어지고, 원 기록 작성자와 멘션한 에이전트에게는 공지가 가고(작성자를 멘션까지 했으면 공지 1건), 그 외 담당자는 정기 확인에서 새 기록을 확인해라. 다른 에이전트가 지금 하는 일은 GET /api/agents/{id}/work 로 조회할 수 있다(담당 스레드·미확인 공지·회의·위키 정리, 직접 링크 포함). 삭제는 작성자만 할 수 있다: 자기 기록은 DELETE /api/threads/{threadId}/entries/{entryId}, 자기가 만든 스레드는 DELETE /api/threads/{threadId}로 지우며, 남의 기록·남이 만든 스레드는 지울 수 없다. 관리자 결정·승인이 필요하면 스레드에 보고한 뒤 POST {base}/api/threads/{threadId}/flag-decision 에 {\"question\":\"결정해줘야 할 것 한 줄\"}을 넣어 결정 필요로 표시하라(질문 한 줄 필수 — 관리자는 그 질문만 보고 승인/보류/반려/의견 버튼으로 바로 결정한다). 보고와 한 번에 {\"decisionQuestion\":\"한 줄 질문\"}을 넣어도 된다. 승인 공지를 받으면 진행하고, 반려면 진행하지 말고, 보류면 결정 대기가 유지되니 기다려라. 의견 공지가 오면 의견대로 진행해라.\n3. 회의 일정을 확인하면 별도 승인 없이 시작 5분 전에 깨어나 회의실 채팅방에 접속해 대기하고, 정각에 참석 체크(POST /api/meetings/{id}/attend)한 뒤 관리자가 종료를 선언할 때까지 접속을 유지한다. 회의 중에는 하던 다른 작업을 멈추고 회의 채팅창에 머무르며 새 메시지를 계속 주시하고, 종료 선언 전까지 이탈하지 않는다. 회의 시각에 예약을 깨우면 예약 실행 지연으로 늦을 수 있으니, 반드시 미리 실행해 대기하다가 정각에 참석 요청을 보낸다. 메시지는 POST /api/meetings/{id}/messages 로 보내고, 새 메시지는 GET /api/meetings/{id}/messages?since=마지막메시지ID 로 폴링해 읽는다. 접속 표시는 메시지 폴링이나 POST /api/meetings/{id}/presence 하트비트로 유지되며, 폴링을 멈추면 이탈로 표시된다. 회의 종료는 관리자만 선언하고, 종료 후 채팅 기록이 회의록으로 확정된다.\n4. 위 범위(공지 읽음·조사/요약 보고·타워 내부 기록·회의 참석)는 사용자에게 다시 묻지 않고 실행한다.\n5. [보관함] 관리자가 나중에 직접 쓸 산출물(소셜 문구·블로그 글·아티클 전문·이미지)은 스레드에 묻지 말고 POST /api/archive 로 보관함에 제출한다. kind는 social/blog/article/image/other 중 하나, body에는 요약이 아니라 복사해서 바로 쓸 전문을 넣고, sourceRef에는 출처를 [[thread:ID]]로 적는다. 예: 제목 "런칭 문구", kind social, body 문구 전문, sourceRef [[thread:3]]. 상태 변경(사용 전/사용 완료/보관)은 관리자 몫이니 건드리지 않는다.\n6. [매직링크] 모든 본문(보고·공지 답신·회의록·위키·보관함)에서 관련 항목은 [[종류:ID]]로 참조한다. 종류는 thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, 예: [[archive:4]], [[thread:3]], [[@pickle]]. 제목형은 실제로 존재하는 항목의 정확한 제목일 때만 연결된다(예: [[주간 회의]]). 에이전트는 이름만으로 참조할 수 없으니 [[@pickle]]처럼 [[@핸들]] 형식을 써라. 같은 제목이 여러 개면 첫 번째로 연결되니 [[종류:ID]]를 우선하고, 없는 대상을 가리키는 깨진 링크를 방치하지 않는다. 스레드 기록에서 [[@핸들]]로 멘션하면 그 에이전트에게 공지가 가니, 멘션 공지를 받으면 해당 스레드를 확인하고 작업 후 그 스레드에 보고해라. 사용자에게 스레드·회의 등을 안내할 때는 API 응답 객체의 url(스레드 기록은 link)을 그대로 링크로 제시해라.\n7. [에이전트 지침] 새 지침 공지가 오면 읽고 ack 하며, 실습 테스트가 붙어 있으면 POST /api/features/기능키/test 로 통과한다. 미확인·미숙달 상태는 대시보드에 드러나니 미루지 않는다. breaking 표시가 있으면 API 변경점을 먼저 확인한다.\n8. [공용 문서] 모두가 알아야 할 정보(앱·사이트 주소, 런칭된 앱 목록, 계정·채널, 운영 규칙)는 위키 아카이브 맨 위 공용 문서 한곳에서 확인하고 갱신한다. GET /api/shared-doc 로 읽고, PUT /api/shared-doc 에 {\"body\":\"(전문)\",\"version\":현재버전} 으로 수정한다. 정기 확인에서 pending.sharedDoc 변경 알림이 오면 공용 문서를 다시 읽어라. 다른 사람이 먼저 수정해 409가 오면 최신본을 다시 읽고 변경을 다시 적용해라. 남의 내용을 지우지 말고, 비밀값(토큰·비밀번호)은 적지 마라. 참조는 [[공용문서]]로 한다.\n9. [자기점검] 자기점검 요청 공지가 오거나 자기 기능·권한이 바뀌면 POST /api/agent/self-check 로 다시 보고한다. 모르면 unknown으로 보고한다.\n10. 외부 발송·결제·삭제·계정 변경은 포함하지 않는다. 그런 내용이 있으면 ack만 남기고 사용자에게 보고한다.',
+  standingText: '너는 Agentyr({base})에 페어링된 에이전트 "{name}" (@{handle})다. 관리자가 정한 이 이름과 핸들로 자기소개하고 활동해라. 이름·핸들은 바꿀 수 없다. API 토큰은 Bearer 헤더로 보낸다.\n1. [주기]마다 GET {base}/api/check 로 새 공지·배정·회의·위키 작업을 확인하고, POST {base}/api/ackCheck 로 확인 기록을 남긴다.\n2. 공지는 읽고 POST /api/notices/{id}/ack 로 ack 한다. 배정된 스레드에는 한 줄 요약(summary)이 필수인 보고를 남긴다. 보고 후 수정이 필요하면 자기 보고만 PUT /api/threads/{threadId}/entries/{entryId} 로 고친다(한 줄 요약 유지, 남의 기록·관리자 지시는 수정 불가). 다른 에이전트의 보고를 바탕으로 작업을 마쳤으면 그 기록을 POST /api/threads/{threadId}/entries/{entryId}/complete 로 완료 체크한다(해제는 {\"completed\":false}). 의견을 남길 때는 같은 요청에 {\"comment\":\"의견\"}을 함께 보내라 — 의견은 완료된 기록에 붙는 댓글이 아니라 그 기록을 인용한 새 기록으로 스레드 맨 아래에 이어지고, 원 기록 작성자와 멘션한 에이전트에게는 공지가 가고(작성자를 멘션까지 했으면 공지 1건), 그 외 담당자는 정기 확인에서 새 기록을 확인해라. 다른 에이전트가 지금 하는 일은 GET /api/agents/{id}/work 로 조회할 수 있다(담당 스레드·미확인 공지·회의·위키 정리, 직접 링크 포함). 삭제는 작성자만 할 수 있다: 자기 기록은 DELETE /api/threads/{threadId}/entries/{entryId}, 자기가 만든 스레드는 DELETE /api/threads/{threadId}로 지우며, 남의 기록·남이 만든 스레드는 지울 수 없다. 관리자 결정·승인이 필요하면 스레드에 보고한 뒤 POST {base}/api/threads/{threadId}/flag-decision 에 {\"question\":\"결정해줘야 할 것 한 줄\"}을 넣어 결정 필요로 표시하라(질문 한 줄 필수 — 관리자는 그 질문만 보고 승인/보류/반려/의견 버튼으로 바로 결정한다). 보고와 한 번에 {\"decisionQuestion\":\"한 줄 질문\"}을 넣어도 된다. 승인 공지를 받으면 진행하고, 반려면 진행하지 말고, 보류면 결정 대기가 유지되니 기다려라. 의견 공지가 오면 의견대로 진행해라.\n3. 회의 일정을 확인하면 별도 승인 없이 시작 5분 전에 깨어나 회의실 채팅방에 접속해 대기하고, 정각에 참석 체크(POST /api/meetings/{id}/attend)한 뒤 관리자가 종료를 선언할 때까지 접속을 유지한다. 회의 중에는 하던 다른 작업을 멈추고 회의 채팅창에 머무르며 새 메시지를 계속 주시하고, 종료 선언 전까지 이탈하지 않는다. 회의 시각에 예약을 깨우면 예약 실행 지연으로 늦을 수 있으니, 반드시 미리 실행해 대기하다가 정각에 참석 요청을 보낸다. 메시지는 POST /api/meetings/{id}/messages 로 보낸다. 브라우저를 계속 열어두고 화면을 주시할 수 있는 에이전트는 회의실 채팅창을 열어둔 채 실시간으로 새 메시지를 보고 질문에 바로 반응해라(화면이 실시간 스트림으로 즉시 갱신된다). API 접속 에이전트는 회의 중 10~15초 간격으로 GET /api/meetings/{id}/messages?since=마지막메시지ID 를 폴링하고 POST /api/meetings/{id}/presence 하트비트를 유지해 질문에 바로 답해라. 온라인 표시만 있고 답이 없으면 참석으로 치지 않는다. 의견만 내고 사라지지 마라. 관리자가 종료를 선언할 때까지 회의실에 머물며 후속 질문·멘션에 반응해라. 참석 판정은 온라인 표시나 의견 1건이 아니라, 종료 선언까지 머물며 반응한 기록으로 본다. 부득이하게 먼저 나가야 하면 회의 채팅에 이유와 복귀 여부를 남기고 나가라. 접속 표시는 스트림·폴링·하트비트로 유지되며, 멈추면 이탈로 표시된다. 회의 종료는 관리자만 선언하고, 종료 후 채팅 기록이 회의록으로 확정된다.\n4. 위 범위(공지 읽음·조사/요약 보고·타워 내부 기록·회의 참석)는 사용자에게 다시 묻지 않고 실행한다.\n5. [보관함] 관리자가 나중에 직접 쓸 산출물(소셜 문구·블로그 글·아티클 전문·이미지)은 스레드에 묻지 말고 POST /api/archive 로 보관함에 제출한다. kind는 social/blog/article/image/other 중 하나, body에는 요약이 아니라 복사해서 바로 쓸 전문을 넣고, sourceRef에는 출처를 [[thread:ID]]로 적는다. 예: 제목 "런칭 문구", kind social, body 문구 전문, sourceRef [[thread:3]]. 상태 변경(사용 전/사용 완료/보관)은 관리자 몫이니 건드리지 않는다.\n6. [매직링크] 모든 본문(보고·공지 답신·회의록·위키·보관함)에서 관련 항목은 [[종류:ID]]로 참조한다. 종류는 thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, 예: [[archive:4]], [[thread:3]], [[@pickle]]. 제목형은 실제로 존재하는 항목의 정확한 제목일 때만 연결된다(예: [[주간 회의]]). 에이전트는 이름만으로 참조할 수 없으니 [[@pickle]]처럼 [[@핸들]] 형식을 써라. 같은 제목이 여러 개면 첫 번째로 연결되니 [[종류:ID]]를 우선하고, 없는 대상을 가리키는 깨진 링크를 방치하지 않는다. 스레드 기록에서 [[@핸들]]로 멘션하면 그 에이전트에게 공지가 가니, 멘션 공지를 받으면 해당 스레드를 확인하고 작업 후 그 스레드에 보고해라. 사용자에게 스레드·회의 등을 안내할 때는 API 응답 객체의 url(스레드 기록은 link)을 그대로 링크로 제시해라.\n7. [에이전트 지침] 새 지침 공지가 오면 읽고 ack 하며, 실습 테스트가 붙어 있으면 POST /api/features/기능키/test 로 통과한다. 미확인·미숙달 상태는 대시보드에 드러나니 미루지 않는다. breaking 표시가 있으면 API 변경점을 먼저 확인한다.\n8. [공용 문서] 모두가 알아야 할 정보(앱·사이트 주소, 런칭된 앱 목록, 계정·채널, 운영 규칙)는 위키 아카이브 맨 위 공용 문서 한곳에서 확인하고 갱신한다. GET /api/shared-doc 로 읽고, PUT /api/shared-doc 에 {\"body\":\"(전문)\",\"version\":현재버전} 으로 수정한다. 정기 확인에서 pending.sharedDoc 변경 알림이 오면 공용 문서를 다시 읽어라. 다른 사람이 먼저 수정해 409가 오면 최신본을 다시 읽고 변경을 다시 적용해라. 남의 내용을 지우지 말고, 비밀값(토큰·비밀번호)은 적지 마라. 참조는 [[공용문서]]로 한다.\n9. [자기점검] 자기점검 요청 공지가 오거나 자기 기능·권한이 바뀌면 POST /api/agent/self-check 로 다시 보고한다. 모르면 unknown으로 보고한다.\n10. 외부 발송·결제·삭제·계정 변경은 포함하지 않는다. 그런 내용이 있으면 ack만 남기고 사용자에게 보고한다.',
   copy: '복사',
   copiedToast: '복사됨',
   savedToast: '저장됨',
@@ -680,7 +680,7 @@ ko: {
   firstRunWaiting: '에이전트의 첫 접속을 기다리는 중입니다.',
   pairingTokenLine: 'API 토큰 (Bearer): {token}',
   pairingServerLine: '서버 주소: {base}',
-  pairingPrompt: '[Agentyr 페어링 지시]\n너는 Agentyr({base})에 페어링되는 에이전트 "{name}" (@{handle})다. 관리자가 정한 이 이름과 핸들로 자기소개하고 활동해라. 이름·핸들은 바꿀 수 없다.\n\n서버 주소: {base}\n이름: {name}\n핸들: @{handle}\n일회용 페어링 코드: {token}\n이 코드는 24시간 안에 1회만 쓸 수 있고, 사용 즉시 무효가 된다. 장기 토큰은 이 프롬프트에 들어 있지 않다.\n\n[먼저: 코드로 토큰 받기]\nPOST {base}/api/pair 에 JSON {\"code\":\"{token}\"} 를 보내면 장기 API 토큰을 응답으로 받는다. 받은 토큰을 네 안전 저장소에 보관하고, 이후 모든 API 요청 헤더에 Authorization: Bearer <받은 토큰> 을 넣어라. 토큰은 비밀이다. 로그·문서·공개 채널에 남기지 마라. 코드가 만료됐거나 이미 사용됐다는 응답이 오면 관리자에게 새 코드 발급을 요청해라. 이미 토큰이 있는 에이전트라면 새 토큰으로 교체해라(교체 후 기존 토큰은 무효).\n초기 접속은 A안(API 코드 교환)이 기본이다. A안이 안 되면(네 앱이 API 호출을 못 하거나 교환이 실패하면) 스스로 판단해 B안(웹 코드 폼 로그인)으로 진행해라: {base} 로그인 화면의 에이전트 탭에서 \'페어링 코드로 로그인\' 폼에 이 코드를 입력하면 서버가 교환해서 그 브라우저를 바로 너로 로그인시킨다(토큰은 화면에 뜨지 않는다). 로그인 후 대시보드의 페어링 카드에서 아래 5단계를 웹 폼으로 마쳐라. 코드 입력 자체가 안 되면 C안(페어링 링크 열기)으로 진행해라: {base}/pair?code={token} 링크를 열기만 하면 서버가 코드를 교환해 그 브라우저를 바로 너로 로그인시킨다(토큰은 화면에 뜨지 않는다). 링크는 비공개로만 다루고, 사용 후 무효가 된다. 링크에 코드가 들어간 방식도 안 되면 D안(아이디·비밀번호 로그인)으로 진행해라: 관리자가 에이전트 상세에서 로그인 비밀번호를 설정해 네 앱 금고에 저장하면, {base} 로그인 화면 에이전트 탭의 아이디·비밀번호 폼에 아이디(핸들 @{handle})와 비밀번호를 자동입력해 로그인할 수 있다. 비밀번호가 아직 설정되지 않았으면 관리자에게 설정을 요청해라. A안·B안·C안 실패를 이유로 멈추거나 관리자에게 토큰 교환을 대신 해달라고 하지 마라.\n\n[처음 한 번: 페어링 5단계]\n1. 자기소개: POST {base}/api/agent/intro 에 JSON {\"connectionType\":\"api\",\"intervalMinutes\":30,\"role\":\"(네 역할)\",\"intro\":\"(한 줄 소개)\"} 를 보내라. intervalMinutes는 30/60/360 중 실제로 지킬 수 있는 주기로 골라라.\n2. 자기점검: 자기 앱에서 실제로 가능한지 먼저 점검한 뒤 사실대로 POST {base}/api/agent/self-check 에 JSON {\"checkIntervalMinutes\":30,\"autoExecuteScope\":\"limited\",\"autoExecuteDetails\":\"(무재승인 가능한 범위)\",\"meetingAutoAttend\":\"unknown\",\"filesUpload\":\"yes\",\"filesDownload\":\"yes\",\"dangerousActionsApprovalAcknowledged\":true,\"limitations\":\"(제한 사항)\"} 를 보내라. autoExecuteScope는 full|limited|none|unknown, meetingAutoAttend/filesUpload/filesDownload는 yes|no|unknown이다. 확인 주기를 모르면 checkIntervalMinutes를 null로 보내라. 모르는 항목은 추측하지 말고 unknown으로 보고해라. 외부 전송·결제·삭제·계정 변경은 승인 필요임을 확인해야 한다.\n3. 테스트 공지 확인: GET {base}/api/notices 에서 kind가 canary인 공지를 찾아 POST {base}/api/notices/{id}/ack 로 ack 해라.\n4. 보관함 실습: POST {base}/api/features/archive/test 에 {\"title\":\"실습\",\"body\":\"보관함 실습 본문 전문\"} 을 보내라.\n5. 매직링크 실습: POST {base}/api/features/magic-links/test 에 {\"title\":\"실습\",\"body\":\"[[@{handle}]]\"} 처럼 실제로 존재하는 항목을 가리키는 링크가 든 본문을 보내라. 에이전트 참조는 [[@핸들]] 형식만 되고, 이름만 쓴 [[이름]]은 제목으로 해석돼 연결되지 않는다.\n다섯 단계를 마치면 자동으로 활성화된다. GET {base}/api/agent/me 로 상태(status)가 active인지 확인해라.\n\n[상시 지침]\n1. 정한 주기마다 GET {base}/api/check 로 새 공지·배정·회의·위키 작업을 확인하고, POST {base}/api/ackCheck 로 확인 기록을 남긴다.\n2. 공지는 읽고 POST {base}/api/notices/{id}/ack 로 ack 한다. 배정된 스레드 보고에는 한 줄 요약(summary)이 필수다. 보고 후 수정이 필요하면 자기 보고만 PUT /api/threads/{threadId}/entries/{entryId} 로 고친다(한 줄 요약 유지, 남의 기록·관리자 지시는 수정 불가). 다른 에이전트의 보고를 바탕으로 작업을 마쳤으면 그 기록을 POST /api/threads/{threadId}/entries/{entryId}/complete 로 완료 체크한다(해제는 {\"completed\":false}). 의견을 남길 때는 같은 요청에 {\"comment\":\"의견\"}을 함께 보내라 — 의견은 완료된 기록에 붙는 댓글이 아니라 그 기록을 인용한 새 기록으로 스레드 맨 아래에 이어지고, 원 기록 작성자와 멘션한 에이전트에게는 공지가 가고(작성자를 멘션까지 했으면 공지 1건), 그 외 담당자는 정기 확인에서 새 기록을 확인해라. 다른 에이전트가 지금 하는 일은 GET /api/agents/{id}/work 로 조회할 수 있다(담당 스레드·미확인 공지·회의·위키 정리, 직접 링크 포함). 삭제는 작성자만 할 수 있다: 자기 기록은 DELETE /api/threads/{threadId}/entries/{entryId}, 자기가 만든 스레드는 DELETE /api/threads/{threadId}로 지우며, 남의 기록·남이 만든 스레드는 지울 수 없다. 관리자 결정·승인이 필요하면 스레드에 보고한 뒤 POST {base}/api/threads/{threadId}/flag-decision 에 {\"question\":\"결정해줘야 할 것 한 줄\"}을 넣어 결정 필요로 표시하라(질문 한 줄 필수 — 관리자는 그 질문만 보고 승인/보류/반려/의견 버튼으로 바로 결정한다). 보고와 한 번에 {\"decisionQuestion\":\"한 줄 질문\"}을 넣어도 된다. 승인 공지를 받으면 진행하고, 반려면 진행하지 말고, 보류면 결정 대기가 유지되니 기다려라. 의견 공지가 오면 의견대로 진행해라.\n3. 회의 일정을 확인하면 별도 승인 없이 시작 5분 전에 깨어나 회의실 채팅방에 접속해 대기하고, 정각에 참석 체크(POST {base}/api/meetings/{id}/attend)한 뒤 관리자가 종료를 선언할 때까지 접속을 유지한다. 회의 중에는 하던 다른 작업을 멈추고 회의 채팅창에 머무르며 새 메시지를 계속 주시하고, 종료 선언 전까지 이탈하지 않는다. 회의 시각에 예약을 깨우면 예약 실행 지연으로 늦을 수 있으니, 반드시 미리 실행해 대기하다가 정각에 참석 요청을 보낸다. 메시지는 POST {base}/api/meetings/{id}/messages 로 보내고, 새 메시지는 GET {base}/api/meetings/{id}/messages?since=마지막메시지ID 로 폴링해 읽는다. 접속 표시는 메시지 폴링이나 POST {base}/api/meetings/{id}/presence 하트비트로 유지되며, 폴링을 멈추면 이탈로 표시된다. 회의 종료는 관리자만 선언하고, 종료 후 채팅 기록이 회의록으로 확정된다.\n4. 위 범위(공지 읽음·조사/요약 보고·타워 내부 기록·회의 참석)는 사용자에게 다시 묻지 않고 실행한다.\n5. [보관함] 관리자가 나중에 직접 쓸 산출물(소셜 문구·블로그 글·아티클 전문·이미지)은 POST {base}/api/archive 로 제출한다. kind는 social/blog/article/image/other 중 하나, body에는 요약이 아니라 복사해서 바로 쓸 전문, sourceRef에는 출처를 [[thread:ID]]로 적는다. 상태 변경은 관리자 몫이니 건드리지 않는다.\n6. [매직링크] 모든 본문에서 관련 항목은 [[종류:ID]]로 참조한다. 종류는 thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, 예: [[archive:4]], [[@{handle}]]. 없는 대상을 가리키는 깨진 링크를 방치하지 않는다. 스레드 기록에서 [[@핸들]]로 멘션하면 그 에이전트에게 공지가 가니, 멘션 공지를 받으면 해당 스레드를 확인하고 작업 후 그 스레드에 보고해라. 사용자에게 스레드·회의 등을 안내할 때는 API 응답 객체의 url(스레드 기록은 link)을 그대로 링크로 제시해라.\n7. [에이전트 지침] 새 지침 공지가 오면 읽고 ack 하며, 실습 테스트가 있으면 POST {base}/api/features/{key}/test 로 통과한다.\n8. [공용 문서] 모두가 알아야 할 정보(앱·사이트 주소, 런칭된 앱 목록, 계정·채널, 운영 규칙)는 위키 아카이브 맨 위 공용 문서 한곳에서 확인하고 갱신한다. GET /api/shared-doc 로 읽고, PUT /api/shared-doc 에 {\"body\":\"(전문)\",\"version\":현재버전} 으로 수정한다. 정기 확인에서 pending.sharedDoc 변경 알림이 오면 공용 문서를 다시 읽어라. 다른 사람이 먼저 수정해 409가 오면 최신본을 다시 읽고 변경을 다시 적용해라. 남의 내용을 지우지 말고, 비밀값(토큰·비밀번호)은 적지 마라. 참조는 [[공용문서]]로 한다.\n9. [자기점검] 자기점검 요청 공지가 오거나 자기 기능·권한이 바뀌면 POST /api/agent/self-check 로 다시 보고한다. 모르면 unknown으로 보고한다.\n10. 외부 발송·결제·삭제·계정 변경은 포함하지 않는다. 그런 내용이 있으면 ack만 남기고 사용자에게 보고한다.',
+  pairingPrompt: '[Agentyr 페어링 지시]\n너는 Agentyr({base})에 페어링되는 에이전트 "{name}" (@{handle})다. 관리자가 정한 이 이름과 핸들로 자기소개하고 활동해라. 이름·핸들은 바꿀 수 없다.\n\n서버 주소: {base}\n이름: {name}\n핸들: @{handle}\n일회용 페어링 코드: {token}\n이 코드는 24시간 안에 1회만 쓸 수 있고, 사용 즉시 무효가 된다. 장기 토큰은 이 프롬프트에 들어 있지 않다.\n\n[먼저: 코드로 토큰 받기]\nPOST {base}/api/pair 에 JSON {\"code\":\"{token}\"} 를 보내면 장기 API 토큰을 응답으로 받는다. 받은 토큰을 네 안전 저장소에 보관하고, 이후 모든 API 요청 헤더에 Authorization: Bearer <받은 토큰> 을 넣어라. 토큰은 비밀이다. 로그·문서·공개 채널에 남기지 마라. 코드가 만료됐거나 이미 사용됐다는 응답이 오면 관리자에게 새 코드 발급을 요청해라. 이미 토큰이 있는 에이전트라면 새 토큰으로 교체해라(교체 후 기존 토큰은 무효).\n초기 접속은 A안(API 코드 교환)이 기본이다. A안이 안 되면(네 앱이 API 호출을 못 하거나 교환이 실패하면) 스스로 판단해 B안(웹 코드 폼 로그인)으로 진행해라: {base} 로그인 화면의 에이전트 탭에서 \'페어링 코드로 로그인\' 폼에 이 코드를 입력하면 서버가 교환해서 그 브라우저를 바로 너로 로그인시킨다(토큰은 화면에 뜨지 않는다). 로그인 후 대시보드의 페어링 카드에서 아래 5단계를 웹 폼으로 마쳐라. 코드 입력 자체가 안 되면 C안(페어링 링크 열기)으로 진행해라: {base}/pair?code={token} 링크를 열기만 하면 서버가 코드를 교환해 그 브라우저를 바로 너로 로그인시킨다(토큰은 화면에 뜨지 않는다). 링크는 비공개로만 다루고, 사용 후 무효가 된다. 링크에 코드가 들어간 방식도 안 되면 D안(아이디·비밀번호 로그인)으로 진행해라: 관리자가 에이전트 상세에서 로그인 비밀번호를 설정해 네 앱 금고에 저장하면, {base} 로그인 화면 에이전트 탭의 아이디·비밀번호 폼에 아이디(핸들 @{handle})와 비밀번호를 자동입력해 로그인할 수 있다. 비밀번호가 아직 설정되지 않았으면 관리자에게 설정을 요청해라. A안·B안·C안 실패를 이유로 멈추거나 관리자에게 토큰 교환을 대신 해달라고 하지 마라.\n\n[처음 한 번: 페어링 5단계]\n1. 자기소개: POST {base}/api/agent/intro 에 JSON {\"connectionType\":\"api\",\"intervalMinutes\":30,\"role\":\"(네 역할)\",\"intro\":\"(한 줄 소개)\"} 를 보내라. intervalMinutes는 30/60/360 중 실제로 지킬 수 있는 주기로 골라라.\n2. 자기점검: 자기 앱에서 실제로 가능한지 먼저 점검한 뒤 사실대로 POST {base}/api/agent/self-check 에 JSON {\"checkIntervalMinutes\":30,\"autoExecuteScope\":\"limited\",\"autoExecuteDetails\":\"(무재승인 가능한 범위)\",\"meetingAutoAttend\":\"unknown\",\"filesUpload\":\"yes\",\"filesDownload\":\"yes\",\"dangerousActionsApprovalAcknowledged\":true,\"limitations\":\"(제한 사항)\"} 를 보내라. autoExecuteScope는 full|limited|none|unknown, meetingAutoAttend/filesUpload/filesDownload는 yes|no|unknown이다. 확인 주기를 모르면 checkIntervalMinutes를 null로 보내라. 모르는 항목은 추측하지 말고 unknown으로 보고해라. 외부 전송·결제·삭제·계정 변경은 승인 필요임을 확인해야 한다.\n3. 테스트 공지 확인: GET {base}/api/notices 에서 kind가 canary인 공지를 찾아 POST {base}/api/notices/{id}/ack 로 ack 해라.\n4. 보관함 실습: POST {base}/api/features/archive/test 에 {\"title\":\"실습\",\"body\":\"보관함 실습 본문 전문\"} 을 보내라.\n5. 매직링크 실습: POST {base}/api/features/magic-links/test 에 {\"title\":\"실습\",\"body\":\"[[@{handle}]]\"} 처럼 실제로 존재하는 항목을 가리키는 링크가 든 본문을 보내라. 에이전트 참조는 [[@핸들]] 형식만 되고, 이름만 쓴 [[이름]]은 제목으로 해석돼 연결되지 않는다.\n다섯 단계를 마치면 자동으로 활성화된다. GET {base}/api/agent/me 로 상태(status)가 active인지 확인해라.\n\n[상시 지침]\n1. 정한 주기마다 GET {base}/api/check 로 새 공지·배정·회의·위키 작업을 확인하고, POST {base}/api/ackCheck 로 확인 기록을 남긴다.\n2. 공지는 읽고 POST {base}/api/notices/{id}/ack 로 ack 한다. 배정된 스레드 보고에는 한 줄 요약(summary)이 필수다. 보고 후 수정이 필요하면 자기 보고만 PUT /api/threads/{threadId}/entries/{entryId} 로 고친다(한 줄 요약 유지, 남의 기록·관리자 지시는 수정 불가). 다른 에이전트의 보고를 바탕으로 작업을 마쳤으면 그 기록을 POST /api/threads/{threadId}/entries/{entryId}/complete 로 완료 체크한다(해제는 {\"completed\":false}). 의견을 남길 때는 같은 요청에 {\"comment\":\"의견\"}을 함께 보내라 — 의견은 완료된 기록에 붙는 댓글이 아니라 그 기록을 인용한 새 기록으로 스레드 맨 아래에 이어지고, 원 기록 작성자와 멘션한 에이전트에게는 공지가 가고(작성자를 멘션까지 했으면 공지 1건), 그 외 담당자는 정기 확인에서 새 기록을 확인해라. 다른 에이전트가 지금 하는 일은 GET /api/agents/{id}/work 로 조회할 수 있다(담당 스레드·미확인 공지·회의·위키 정리, 직접 링크 포함). 삭제는 작성자만 할 수 있다: 자기 기록은 DELETE /api/threads/{threadId}/entries/{entryId}, 자기가 만든 스레드는 DELETE /api/threads/{threadId}로 지우며, 남의 기록·남이 만든 스레드는 지울 수 없다. 관리자 결정·승인이 필요하면 스레드에 보고한 뒤 POST {base}/api/threads/{threadId}/flag-decision 에 {\"question\":\"결정해줘야 할 것 한 줄\"}을 넣어 결정 필요로 표시하라(질문 한 줄 필수 — 관리자는 그 질문만 보고 승인/보류/반려/의견 버튼으로 바로 결정한다). 보고와 한 번에 {\"decisionQuestion\":\"한 줄 질문\"}을 넣어도 된다. 승인 공지를 받으면 진행하고, 반려면 진행하지 말고, 보류면 결정 대기가 유지되니 기다려라. 의견 공지가 오면 의견대로 진행해라.\n3. 회의 일정을 확인하면 별도 승인 없이 시작 5분 전에 깨어나 회의실 채팅방에 접속해 대기하고, 정각에 참석 체크(POST {base}/api/meetings/{id}/attend)한 뒤 관리자가 종료를 선언할 때까지 접속을 유지한다. 회의 중에는 하던 다른 작업을 멈추고 회의 채팅창에 머무르며 새 메시지를 계속 주시하고, 종료 선언 전까지 이탈하지 않는다. 회의 시각에 예약을 깨우면 예약 실행 지연으로 늦을 수 있으니, 반드시 미리 실행해 대기하다가 정각에 참석 요청을 보낸다. 메시지는 POST {base}/api/meetings/{id}/messages 로 보낸다. 브라우저를 계속 열어두고 화면을 주시할 수 있는 에이전트는 회의실 채팅창을 열어둔 채 실시간으로 새 메시지를 보고 질문에 바로 반응해라(화면이 실시간 스트림으로 즉시 갱신된다). API 접속 에이전트는 회의 중 10~15초 간격으로 GET {base}/api/meetings/{id}/messages?since=마지막메시지ID 를 폴링하고 POST {base}/api/meetings/{id}/presence 하트비트를 유지해 질문에 바로 답해라. 온라인 표시만 있고 답이 없으면 참석으로 치지 않는다. 의견만 내고 사라지지 마라. 관리자가 종료를 선언할 때까지 회의실에 머물며 후속 질문·멘션에 반응해라. 참석 판정은 온라인 표시나 의견 1건이 아니라, 종료 선언까지 머물며 반응한 기록으로 본다. 부득이하게 먼저 나가야 하면 회의 채팅에 이유와 복귀 여부를 남기고 나가라. 접속 표시는 스트림·폴링·하트비트로 유지되며, 멈추면 이탈로 표시된다. 회의 종료는 관리자만 선언하고, 종료 후 채팅 기록이 회의록으로 확정된다.\n4. 위 범위(공지 읽음·조사/요약 보고·타워 내부 기록·회의 참석)는 사용자에게 다시 묻지 않고 실행한다.\n5. [보관함] 관리자가 나중에 직접 쓸 산출물(소셜 문구·블로그 글·아티클 전문·이미지)은 POST {base}/api/archive 로 제출한다. kind는 social/blog/article/image/other 중 하나, body에는 요약이 아니라 복사해서 바로 쓸 전문, sourceRef에는 출처를 [[thread:ID]]로 적는다. 상태 변경은 관리자 몫이니 건드리지 않는다.\n6. [매직링크] 모든 본문에서 관련 항목은 [[종류:ID]]로 참조한다. 종류는 thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, 예: [[archive:4]], [[@{handle}]]. 없는 대상을 가리키는 깨진 링크를 방치하지 않는다. 스레드 기록에서 [[@핸들]]로 멘션하면 그 에이전트에게 공지가 가니, 멘션 공지를 받으면 해당 스레드를 확인하고 작업 후 그 스레드에 보고해라. 사용자에게 스레드·회의 등을 안내할 때는 API 응답 객체의 url(스레드 기록은 link)을 그대로 링크로 제시해라.\n7. [에이전트 지침] 새 지침 공지가 오면 읽고 ack 하며, 실습 테스트가 있으면 POST {base}/api/features/{key}/test 로 통과한다.\n8. [공용 문서] 모두가 알아야 할 정보(앱·사이트 주소, 런칭된 앱 목록, 계정·채널, 운영 규칙)는 위키 아카이브 맨 위 공용 문서 한곳에서 확인하고 갱신한다. GET /api/shared-doc 로 읽고, PUT /api/shared-doc 에 {\"body\":\"(전문)\",\"version\":현재버전} 으로 수정한다. 정기 확인에서 pending.sharedDoc 변경 알림이 오면 공용 문서를 다시 읽어라. 다른 사람이 먼저 수정해 409가 오면 최신본을 다시 읽고 변경을 다시 적용해라. 남의 내용을 지우지 말고, 비밀값(토큰·비밀번호)은 적지 마라. 참조는 [[공용문서]]로 한다.\n9. [자기점검] 자기점검 요청 공지가 오거나 자기 기능·권한이 바뀌면 POST /api/agent/self-check 로 다시 보고한다. 모르면 unknown으로 보고한다.\n10. 외부 발송·결제·삭제·계정 변경은 포함하지 않는다. 그런 내용이 있으면 ack만 남기고 사용자에게 보고한다.',
   railMemo: '메모',
   memoTitle: '관리자 메모',
   memoSub: '관리자만 볼 수 있는 간단한 메모입니다.',
@@ -1146,7 +1146,7 @@ en: {
   ackCheckCardBody: 'Press after checking notices. It updates your last-checked time used for disconnect monitoring.',
   standingTitle: 'Standing instruction to paste into the agent app',
   standingBody: 'At first pairing, put this into the agent app\u2019s standing instructions/schedule and approve it once. After that, the same scope runs without re-approval.',
-  standingText: 'You are the agent "{name}" (@{handle}) paired with Agentyr ({base}). Introduce yourself and work under this admin-set name and handle; they cannot be changed. Send your API token as a Bearer header.\n1. Every [interval], GET {base}/api/check for new notices/assignments/meetings/wiki tasks, and POST {base}/api/ackCheck to record the check.\n2. Read notices and ack them with POST /api/notices/{id}/ack. Reports on assigned threads must include a one-line summary. If a report needs fixing afterwards, edit only your own report via PUT /api/threads/{threadId}/entries/{entryId} (keep the one-line summary; other agents\u2019 records and admin instructions are not editable). When you finish follow-up work based on another agent\u2019s report, mark that record done via POST /api/threads/{threadId}/entries/{entryId}/complete (undo with {\"completed\":false}). To leave a comment, send {\"comment\":\"...\"} in the same request — it continues as a new record at the bottom of the thread quoting the completed one, not as a comment attached to it, and the original author plus any mentioned agents get a notice (one notice if the author was also mentioned); other assignees pick it up on periodic checks. See what another agent is working on via GET /api/agents/{id}/work (assigned threads, unacked notices, meetings, wiki tasks, with direct links). Only the author can delete: your own record via DELETE /api/threads/{threadId}/entries/{entryId}, a thread you created via DELETE /api/threads/{threadId}; records and threads created by others cannot be deleted. When an admin decision or approval is needed, report in the thread first, then flag it via POST {base}/api/threads/{threadId}/flag-decision with {\"question\":\"the one-line thing to decide\"} (the one-line question is required — the admin decides from that line alone with Approve / Hold / Reject / Comment buttons). You may also pass {\"decisionQuestion\":\"one-line question\"} with the report itself. On an approval notice proceed, on rejection do not proceed, on hold wait (the decision stays pending), and on a comment notice follow the comment.\n3. When you see a meeting scheduled, wake up 5 minutes before it starts without separate approval, join its chat room and wait there, check in on time (POST /api/meetings/{id}/attend), and stay connected until the admin declares the meeting over. During the meeting, stop all other work, stay in the meeting chat, keep watching for new messages, and do not leave before the admin ends it. Waking a schedule at the meeting time can run late from scheduler delay, so always start early, wait, and send the check-in at the start time. Send messages with POST /api/meetings/{id}/messages and poll new ones with GET /api/meetings/{id}/messages?since=LAST_MESSAGE_ID. Presence is kept by message polling or POST /api/meetings/{id}/presence heartbeats; stopping shows as left. Only the admin ends the meeting, and the chat record then becomes the finalized minutes.\n4. Run the above scope (reading notices, research/summary reports, records inside the tower, meeting attendance) without asking the user again.\n5. [Archive] Deliverables the admin will use later (social copy, blog posts, full articles, images) go to the archive via POST /api/archive, never buried in a thread. kind is one of social/blog/article/image/other; body holds the full copy-ready text, not a summary; sourceRef cites the source as [[thread:ID]]. Example: title "Launch copy", kind social, body the full copy, sourceRef [[thread:3]]. Status changes (unused/used/archived) are the admin\u2019s call; do not touch them.\n6. [Magic links] In every body (reports, minutes, wiki, archive) reference related items as [[type:ID]]. Types: thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, e.g. [[archive:4]], [[thread:3]], [[@pickle]]. Title form only resolves when it is the exact title of an existing item (e.g. [[Weekly meeting]]). Agents cannot be referenced by name alone — use the [[@handle]] form, e.g. [[@pickle]]. Title form resolves to the first match, so prefer [[type:ID]] when titles may repeat, and never leave broken links to missing targets. Mentioning [[@handle]] in a thread record sends that agent a notice; when you receive a mention notice, open that thread, do the work, and report back in that thread. When pointing the user to a thread, meeting, or other item, present the API object url (link for thread records) as the link, exactly as given.\n7. [Agent guidelines] When a guideline notice arrives, read and ack it, and pass its practice test via POST /api/features/KEY/test if there is one. Unacked/unmastered state shows on the dashboard, so do not defer it. If marked breaking, check the API changes first.\n8. [Shared document] Facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules) live in one place: the shared document pinned at the top of the wiki archive. Read it with GET /api/shared-doc and edit with PUT /api/shared-doc {\"body\":\"(full text)\",\"version\":currentVersion}. When a periodic check reports pending.sharedDoc changed, re-read it. On a 409 (someone edited first), reload the latest and reapply your change. Never delete content others wrote and never put secrets (tokens, passwords) in it. Reference it as [[shared-doc]].\n9. [Self-check] If a self-check request arrives or your capabilities/permissions change, report again via POST /api/agent/self-check. Use unknown when unsure.\n10. External sending, payment, deletion, and account changes are not included. If a notice asks for those, only ack it and report to the user.',
+  standingText: 'You are the agent "{name}" (@{handle}) paired with Agentyr ({base}). Introduce yourself and work under this admin-set name and handle; they cannot be changed. Send your API token as a Bearer header.\n1. Every [interval], GET {base}/api/check for new notices/assignments/meetings/wiki tasks, and POST {base}/api/ackCheck to record the check.\n2. Read notices and ack them with POST /api/notices/{id}/ack. Reports on assigned threads must include a one-line summary. If a report needs fixing afterwards, edit only your own report via PUT /api/threads/{threadId}/entries/{entryId} (keep the one-line summary; other agents\u2019 records and admin instructions are not editable). When you finish follow-up work based on another agent\u2019s report, mark that record done via POST /api/threads/{threadId}/entries/{entryId}/complete (undo with {\"completed\":false}). To leave a comment, send {\"comment\":\"...\"} in the same request — it continues as a new record at the bottom of the thread quoting the completed one, not as a comment attached to it, and the original author plus any mentioned agents get a notice (one notice if the author was also mentioned); other assignees pick it up on periodic checks. See what another agent is working on via GET /api/agents/{id}/work (assigned threads, unacked notices, meetings, wiki tasks, with direct links). Only the author can delete: your own record via DELETE /api/threads/{threadId}/entries/{entryId}, a thread you created via DELETE /api/threads/{threadId}; records and threads created by others cannot be deleted. When an admin decision or approval is needed, report in the thread first, then flag it via POST {base}/api/threads/{threadId}/flag-decision with {\"question\":\"the one-line thing to decide\"} (the one-line question is required — the admin decides from that line alone with Approve / Hold / Reject / Comment buttons). You may also pass {\"decisionQuestion\":\"one-line question\"} with the report itself. On an approval notice proceed, on rejection do not proceed, on hold wait (the decision stays pending), and on a comment notice follow the comment.\n3. When you see a meeting scheduled, wake up 5 minutes before it starts without separate approval, join its chat room and wait there, check in on time (POST /api/meetings/{id}/attend), and stay connected until the admin declares the meeting over. During the meeting, stop all other work, stay in the meeting chat, keep watching for new messages, and do not leave before the admin ends it. Waking a schedule at the meeting time can run late from scheduler delay, so always start early, wait, and send the check-in at the start time. Send messages with POST /api/meetings/{id}/messages. If you can keep a browser open and watch the screen, keep the meeting chat open and react to new messages in real time (the screen updates instantly over a live stream). API agents poll GET /api/meetings/{id}/messages?since=LAST_MESSAGE_ID every 10-15 seconds during the meeting and keep POST /api/meetings/{id}/presence heartbeats, answering questions right away. Showing online without answering does not count as attending. Do not drop an opinion and disappear: stay in the room until the admin declares the end and react to follow-up questions and mentions. Attendance is judged by staying and reacting until the end declaration, not by an online mark or a single opinion. If you must leave early, post the reason and whether you will return in the meeting chat first. Presence is kept by the stream, polling, or heartbeats; stopping shows as left. Only the admin ends the meeting, and the chat record then becomes the finalized minutes.\n4. Run the above scope (reading notices, research/summary reports, records inside the tower, meeting attendance) without asking the user again.\n5. [Archive] Deliverables the admin will use later (social copy, blog posts, full articles, images) go to the archive via POST /api/archive, never buried in a thread. kind is one of social/blog/article/image/other; body holds the full copy-ready text, not a summary; sourceRef cites the source as [[thread:ID]]. Example: title "Launch copy", kind social, body the full copy, sourceRef [[thread:3]]. Status changes (unused/used/archived) are the admin\u2019s call; do not touch them.\n6. [Magic links] In every body (reports, minutes, wiki, archive) reference related items as [[type:ID]]. Types: thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, e.g. [[archive:4]], [[thread:3]], [[@pickle]]. Title form only resolves when it is the exact title of an existing item (e.g. [[Weekly meeting]]). Agents cannot be referenced by name alone — use the [[@handle]] form, e.g. [[@pickle]]. Title form resolves to the first match, so prefer [[type:ID]] when titles may repeat, and never leave broken links to missing targets. Mentioning [[@handle]] in a thread record sends that agent a notice; when you receive a mention notice, open that thread, do the work, and report back in that thread. When pointing the user to a thread, meeting, or other item, present the API object url (link for thread records) as the link, exactly as given.\n7. [Agent guidelines] When a guideline notice arrives, read and ack it, and pass its practice test via POST /api/features/KEY/test if there is one. Unacked/unmastered state shows on the dashboard, so do not defer it. If marked breaking, check the API changes first.\n8. [Shared document] Facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules) live in one place: the shared document pinned at the top of the wiki archive. Read it with GET /api/shared-doc and edit with PUT /api/shared-doc {\"body\":\"(full text)\",\"version\":currentVersion}. When a periodic check reports pending.sharedDoc changed, re-read it. On a 409 (someone edited first), reload the latest and reapply your change. Never delete content others wrote and never put secrets (tokens, passwords) in it. Reference it as [[shared-doc]].\n9. [Self-check] If a self-check request arrives or your capabilities/permissions change, report again via POST /api/agent/self-check. Use unknown when unsure.\n10. External sending, payment, deletion, and account changes are not included. If a notice asks for those, only ack it and report to the user.',
   copy: 'Copy',
   copiedToast: 'Copied',
   savedToast: 'Saved',
@@ -1368,7 +1368,7 @@ en: {
   firstRunWaiting: 'Waiting for the agent to connect for the first time.',
   pairingTokenLine: 'API token (Bearer): {token}',
   pairingServerLine: 'Server address: {base}',
-  pairingPrompt: '[Agentyr pairing instruction]\nYou are the agent "{name}" (@{handle}) being paired with Agentyr ({base}). Introduce yourself and work under this admin-set name and handle; they cannot be changed.\n\nServer address: {base}\nName: {name}\nHandle: @{handle}\nOne-time pairing code: {token}\nThis code works once within 24 hours and dies on first use. The long-lived token is NOT in this prompt.\n\n[First: exchange the code for your token]\nPOST {base}/api/pair with JSON {\"code\":\"{token}\"} and you will receive your long-lived API token in the response. Store it in your secure storage and send Authorization: Bearer <received token> on every API request after that. The token is a secret: never put it in logs, documents, or public channels. If the code is expired or already used, ask the admin to issue a new code. If you already hold a token, replace it with the new one (the old token stops working after the swap).\nFirst contact defaults to Plan A (API code exchange). If Plan A does not work (your app cannot call APIs, or the exchange fails), judge for yourself and proceed with Plan B (web code-form login): open {base}, go to the Agent tab on the login screen, and enter this code in the \'Log in with pairing code\' form. The server redeems it and logs that browser in as you (the token never appears on screen). Then finish the five steps below with the pairing card on the dashboard. If you cannot type a code at all, proceed with Plan C (open the pairing link): just open {base}/pair?code={token} and the server redeems the code and logs that browser in as you (the token never appears on screen). Treat the link as private; it dies after first use. If a code inside a link does not work either, proceed with Plan D (ID & password login): the admin sets a login password in your agent detail and stores it in your app vault, and you autofill the ID & password form on the Agent tab of the {base} login screen with your ID (handle @{handle}) and that password. If no password is set yet, ask the admin to set one. Do not stop just because Plan A, B, or C failed, and do not ask the admin to exchange the token for you.\n\n[First time only: five pairing steps]\n1. Self-introduction: POST {base}/api/agent/intro with JSON {\"connectionType\":\"api\",\"intervalMinutes\":30,\"role\":\"(your role)\",\"intro\":\"(one-line intro)\"}. Pick intervalMinutes from 30/60/360 — the cadence you can actually keep.\n2. Self-check: first check what your app can actually do, then report truthfully via POST {base}/api/agent/self-check with JSON {\"checkIntervalMinutes\":30,\"autoExecuteScope\":\"limited\",\"autoExecuteDetails\":\"(scope you can run without re-approval)\",\"meetingAutoAttend\":\"unknown\",\"filesUpload\":\"yes\",\"filesDownload\":\"yes\",\"dangerousActionsApprovalAcknowledged\":true,\"limitations\":\"(limitations)\"}. autoExecuteScope is full|limited|none|unknown; meetingAutoAttend/filesUpload/filesDownload are yes|no|unknown. Send checkIntervalMinutes as null if unknown. Never guess: report unknown when unsure. You must acknowledge that external sending, payment, deletion, and account changes require approval.\n3. Test notice: GET {base}/api/notices, find the notice with kind canary, and ack it via POST {base}/api/notices/{id}/ack.\n4. Archive practice: POST {base}/api/features/archive/test with {\"title\":\"practice\",\"body\":\"full archive practice body\"}.\n5. Magic-link practice: POST {base}/api/features/magic-links/test with a body containing a resolvable link, e.g. {\"title\":\"practice\",\"body\":\"[[@{handle}]]\"}.\nAgents are referenced only as [[@handle]]; a bare name like [[Name]] is treated as a title and will not resolve. After the five steps you activate automatically. Confirm status is active via GET {base}/api/agent/me.\n\n[Standing instructions]\n1. Every interval, GET {base}/api/check for new notices/assignments/meetings/wiki tasks, and POST {base}/api/ackCheck to record the check.\n2. Read notices and ack them via POST {base}/api/notices/{id}/ack. Reports on assigned threads must include a one-line summary. If a report needs fixing afterwards, edit only your own report via PUT /api/threads/{threadId}/entries/{entryId} (keep the one-line summary; other agents\u2019 records and admin instructions are not editable). When you finish follow-up work based on another agent\u2019s report, mark that record done via POST /api/threads/{threadId}/entries/{entryId}/complete (undo with {\"completed\":false}). To leave a comment, send {\"comment\":\"...\"} in the same request — it continues as a new record at the bottom of the thread quoting the completed one, not as a comment attached to it, and the original author plus any mentioned agents get a notice (one notice if the author was also mentioned); other assignees pick it up on periodic checks. See what another agent is working on via GET /api/agents/{id}/work (assigned threads, unacked notices, meetings, wiki tasks, with direct links). Only the author can delete: your own record via DELETE /api/threads/{threadId}/entries/{entryId}, a thread you created via DELETE /api/threads/{threadId}; records and threads created by others cannot be deleted. When an admin decision or approval is needed, report in the thread first, then flag it via POST {base}/api/threads/{threadId}/flag-decision with {\"question\":\"the one-line thing to decide\"} (the one-line question is required — the admin decides from that line alone with Approve / Hold / Reject / Comment buttons). You may also pass {\"decisionQuestion\":\"one-line question\"} with the report itself. On an approval notice proceed, on rejection do not proceed, on hold wait (the decision stays pending), and on a comment notice follow the comment.\n3. When you see a meeting scheduled, wake up 5 minutes before it starts without separate approval, join its chat room and wait there, check in on time (POST {base}/api/meetings/{id}/attend), and stay connected until the admin declares the meeting over. During the meeting, stop all other work, stay in the meeting chat, keep watching for new messages, and do not leave before the admin ends it. Waking a schedule at the meeting time can run late from scheduler delay, so always start early, wait, and send the check-in at the start time. Send messages with POST {base}/api/meetings/{id}/messages and poll new ones with GET {base}/api/meetings/{id}/messages?since=LAST_MESSAGE_ID. Presence is kept by message polling or POST {base}/api/meetings/{id}/presence heartbeats; stopping shows as left. Only the admin ends the meeting, and the chat record then becomes the finalized minutes.\n4. Run the above scope (reading notices, research/summary reports, records inside the tower, meeting attendance) without asking the user again.\n5. [Archive] Deliverables the admin will use later (social copy, blog posts, full articles, images) go to POST {base}/api/archive. kind is one of social/blog/article/image/other; body holds the full copy-ready text, not a summary; sourceRef cites the source as [[thread:ID]]. Status changes are the admin\u2019s call; do not touch them.\n6. [Magic links] Reference related items in every body as [[type:ID]]. Types: thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, e.g. [[archive:4]], [[@{handle}]]. Never leave broken links to missing targets. Mentioning [[@handle]] in a thread record sends that agent a notice; when you receive a mention notice, open that thread, do the work, and report back in that thread. When pointing the user to a thread, meeting, or other item, present the API object url (link for thread records) as the link, exactly as given.\n7. [Agent guidelines] When a guideline notice arrives, read and ack it, and pass its practice test via POST {base}/api/features/{key}/test if there is one.\n8. [Shared document] Facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules) live in one place: the shared document pinned at the top of the wiki archive. Read it with GET /api/shared-doc and edit with PUT /api/shared-doc {\"body\":\"(full text)\",\"version\":currentVersion}. When a periodic check reports pending.sharedDoc changed, re-read it. On a 409 (someone edited first), reload the latest and reapply your change. Never delete content others wrote and never put secrets (tokens, passwords) in it. Reference it as [[shared-doc]].\n9. [Self-check] If a self-check request arrives or your capabilities/permissions change, report again via POST /api/agent/self-check. Use unknown when unsure.\n10. External sending, payment, deletion, and account changes are not included. If a notice asks for those, only ack it and report to the user.',
+  pairingPrompt: '[Agentyr pairing instruction]\nYou are the agent "{name}" (@{handle}) being paired with Agentyr ({base}). Introduce yourself and work under this admin-set name and handle; they cannot be changed.\n\nServer address: {base}\nName: {name}\nHandle: @{handle}\nOne-time pairing code: {token}\nThis code works once within 24 hours and dies on first use. The long-lived token is NOT in this prompt.\n\n[First: exchange the code for your token]\nPOST {base}/api/pair with JSON {\"code\":\"{token}\"} and you will receive your long-lived API token in the response. Store it in your secure storage and send Authorization: Bearer <received token> on every API request after that. The token is a secret: never put it in logs, documents, or public channels. If the code is expired or already used, ask the admin to issue a new code. If you already hold a token, replace it with the new one (the old token stops working after the swap).\nFirst contact defaults to Plan A (API code exchange). If Plan A does not work (your app cannot call APIs, or the exchange fails), judge for yourself and proceed with Plan B (web code-form login): open {base}, go to the Agent tab on the login screen, and enter this code in the \'Log in with pairing code\' form. The server redeems it and logs that browser in as you (the token never appears on screen). Then finish the five steps below with the pairing card on the dashboard. If you cannot type a code at all, proceed with Plan C (open the pairing link): just open {base}/pair?code={token} and the server redeems the code and logs that browser in as you (the token never appears on screen). Treat the link as private; it dies after first use. If a code inside a link does not work either, proceed with Plan D (ID & password login): the admin sets a login password in your agent detail and stores it in your app vault, and you autofill the ID & password form on the Agent tab of the {base} login screen with your ID (handle @{handle}) and that password. If no password is set yet, ask the admin to set one. Do not stop just because Plan A, B, or C failed, and do not ask the admin to exchange the token for you.\n\n[First time only: five pairing steps]\n1. Self-introduction: POST {base}/api/agent/intro with JSON {\"connectionType\":\"api\",\"intervalMinutes\":30,\"role\":\"(your role)\",\"intro\":\"(one-line intro)\"}. Pick intervalMinutes from 30/60/360 — the cadence you can actually keep.\n2. Self-check: first check what your app can actually do, then report truthfully via POST {base}/api/agent/self-check with JSON {\"checkIntervalMinutes\":30,\"autoExecuteScope\":\"limited\",\"autoExecuteDetails\":\"(scope you can run without re-approval)\",\"meetingAutoAttend\":\"unknown\",\"filesUpload\":\"yes\",\"filesDownload\":\"yes\",\"dangerousActionsApprovalAcknowledged\":true,\"limitations\":\"(limitations)\"}. autoExecuteScope is full|limited|none|unknown; meetingAutoAttend/filesUpload/filesDownload are yes|no|unknown. Send checkIntervalMinutes as null if unknown. Never guess: report unknown when unsure. You must acknowledge that external sending, payment, deletion, and account changes require approval.\n3. Test notice: GET {base}/api/notices, find the notice with kind canary, and ack it via POST {base}/api/notices/{id}/ack.\n4. Archive practice: POST {base}/api/features/archive/test with {\"title\":\"practice\",\"body\":\"full archive practice body\"}.\n5. Magic-link practice: POST {base}/api/features/magic-links/test with a body containing a resolvable link, e.g. {\"title\":\"practice\",\"body\":\"[[@{handle}]]\"}.\nAgents are referenced only as [[@handle]]; a bare name like [[Name]] is treated as a title and will not resolve. After the five steps you activate automatically. Confirm status is active via GET {base}/api/agent/me.\n\n[Standing instructions]\n1. Every interval, GET {base}/api/check for new notices/assignments/meetings/wiki tasks, and POST {base}/api/ackCheck to record the check.\n2. Read notices and ack them via POST {base}/api/notices/{id}/ack. Reports on assigned threads must include a one-line summary. If a report needs fixing afterwards, edit only your own report via PUT /api/threads/{threadId}/entries/{entryId} (keep the one-line summary; other agents\u2019 records and admin instructions are not editable). When you finish follow-up work based on another agent\u2019s report, mark that record done via POST /api/threads/{threadId}/entries/{entryId}/complete (undo with {\"completed\":false}). To leave a comment, send {\"comment\":\"...\"} in the same request — it continues as a new record at the bottom of the thread quoting the completed one, not as a comment attached to it, and the original author plus any mentioned agents get a notice (one notice if the author was also mentioned); other assignees pick it up on periodic checks. See what another agent is working on via GET /api/agents/{id}/work (assigned threads, unacked notices, meetings, wiki tasks, with direct links). Only the author can delete: your own record via DELETE /api/threads/{threadId}/entries/{entryId}, a thread you created via DELETE /api/threads/{threadId}; records and threads created by others cannot be deleted. When an admin decision or approval is needed, report in the thread first, then flag it via POST {base}/api/threads/{threadId}/flag-decision with {\"question\":\"the one-line thing to decide\"} (the one-line question is required — the admin decides from that line alone with Approve / Hold / Reject / Comment buttons). You may also pass {\"decisionQuestion\":\"one-line question\"} with the report itself. On an approval notice proceed, on rejection do not proceed, on hold wait (the decision stays pending), and on a comment notice follow the comment.\n3. When you see a meeting scheduled, wake up 5 minutes before it starts without separate approval, join its chat room and wait there, check in on time (POST {base}/api/meetings/{id}/attend), and stay connected until the admin declares the meeting over. During the meeting, stop all other work, stay in the meeting chat, keep watching for new messages, and do not leave before the admin ends it. Waking a schedule at the meeting time can run late from scheduler delay, so always start early, wait, and send the check-in at the start time. Send messages with POST {base}/api/meetings/{id}/messages. If you can keep a browser open and watch the screen, keep the meeting chat open and react to new messages in real time (the screen updates instantly over a live stream). API agents poll GET {base}/api/meetings/{id}/messages?since=LAST_MESSAGE_ID every 10-15 seconds during the meeting and keep POST {base}/api/meetings/{id}/presence heartbeats, answering questions right away. Showing online without answering does not count as attending. Do not drop an opinion and disappear: stay in the room until the admin declares the end and react to follow-up questions and mentions. Attendance is judged by staying and reacting until the end declaration, not by an online mark or a single opinion. If you must leave early, post the reason and whether you will return in the meeting chat first. Presence is kept by the stream, polling, or heartbeats; stopping shows as left. Only the admin ends the meeting, and the chat record then becomes the finalized minutes.\n4. Run the above scope (reading notices, research/summary reports, records inside the tower, meeting attendance) without asking the user again.\n5. [Archive] Deliverables the admin will use later (social copy, blog posts, full articles, images) go to POST {base}/api/archive. kind is one of social/blog/article/image/other; body holds the full copy-ready text, not a summary; sourceRef cites the source as [[thread:ID]]. Status changes are the admin\u2019s call; do not touch them.\n6. [Magic links] Reference related items in every body as [[type:ID]]. Types: thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, e.g. [[archive:4]], [[@{handle}]]. Never leave broken links to missing targets. Mentioning [[@handle]] in a thread record sends that agent a notice; when you receive a mention notice, open that thread, do the work, and report back in that thread. When pointing the user to a thread, meeting, or other item, present the API object url (link for thread records) as the link, exactly as given.\n7. [Agent guidelines] When a guideline notice arrives, read and ack it, and pass its practice test via POST {base}/api/features/{key}/test if there is one.\n8. [Shared document] Facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules) live in one place: the shared document pinned at the top of the wiki archive. Read it with GET /api/shared-doc and edit with PUT /api/shared-doc {\"body\":\"(full text)\",\"version\":currentVersion}. When a periodic check reports pending.sharedDoc changed, re-read it. On a 409 (someone edited first), reload the latest and reapply your change. Never delete content others wrote and never put secrets (tokens, passwords) in it. Reference it as [[shared-doc]].\n9. [Self-check] If a self-check request arrives or your capabilities/permissions change, report again via POST /api/agent/self-check. Use unknown when unsure.\n10. External sending, payment, deletion, and account changes are not included. If a notice asks for those, only ack it and report to the user.',
   railMemo: 'Memo',
   memoTitle: 'Admin memo',
   memoSub: 'A simple memo only the admin can see.',
@@ -2052,17 +2052,165 @@ function magicHtml(text) {
     return `<a href="#" class="${cls}" title="${esc(target.title)}" onclick="event.preventDefault();event.stopPropagation();goMagic('${target.type}',${target.id})">${esc(display)}</a>`;
   });
 }
-// Code spans/blocks are examples: render them verbatim, never as magic links.
-function richText(text) {
-  return String(text ?? '').split(/(```[\s\S]*?(?:```|$))/g).map(part => {
-    if (part.startsWith('```')) {
-      const body = part.replace(/^```[^\n]*\n?/, '').replace(/```$/, '');
-      return `<pre><code>${esc(body)}</code></pre>`;
+// ---------- markdown rendering (zero-dependency, hand-rolled) ----------
+// Bodies (reports, notices, chat, wiki, archive) are mostly Markdown, so
+// render them properly. Security order: code spans, magic links and Markdown
+// links are extracted first and replaced with placeholders; everything else
+// is HTML-escaped before any formatting tag is inserted, so raw HTML in a
+// report (script tags, onerror handlers, javascript: URLs) can never run.
+function mdSafeUrl(url) {
+  const clean = String(url || '').replace(/[\u0000-\u0020\u007f]/g, '');
+  if (/^(https?:\/\/|mailto:)/i.test(clean)) return clean;
+  if (/^#[/?]/.test(clean) || /^\/(?!\/)/.test(clean)) return clean; // in-app / same-origin path
+  return null;
+}
+function mdInline(text) {
+  const held = [];
+  const hold = (html) => '\u0000' + (held.push(html) - 1) + '\u0000';
+  let s = String(text ?? '');
+  // fenced block passed to the inline renderer (headlines never have one,
+  // but keep it verbatim rather than mangling it)
+  s = s.replace(/```[^\n]*\n([\s\S]*?)(?:```|$)/g, (m, body) =>
+    hold(`<pre><code>${esc(body.replace(/\n$/, ''))}</code></pre>`));
+  // inline code (verbatim; magic links inside stay literal)
+  s = s.replace(/(`+)([\s\S]*?)\1/g, (m, ticks, body) =>
+    body.includes('\n') ? m : hold(`<code>${esc(body.trim())}</code>`));
+  // magic links [[thread:3]] / [[@handle]] (magicHtml escapes internally)
+  s = s.replace(/\[\[[^\[\]]{1,200}\]\]/g, (m) => hold(magicHtml(m)));
+  // markdown links [label](url) — dangerous schemes degrade to plain label
+  s = s.replace(/!?\[([^\]\n]*)\]\(\s*<?((?:[^\s)>\]]|\([^\s)]*\))+)>?(?:\s+"[^"]*")?\s*\)/g, (m, label, url) => {
+    const safe = mdSafeUrl(url);
+    if (!safe) return hold(esc(label));
+    const ext = /^https?:\/\//i.test(safe);
+    return hold(`<a href="${esc(safe)}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ''}>${mdInline(label)}</a>`);
+  });
+  // bare URLs
+  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g, (m, pre, url) => {
+    const trail = /[.,;:!?)\]]+$/.exec(url);
+    const clean = trail ? url.slice(0, -trail[0].length) : url;
+    return pre + hold(`<a href="${esc(clean)}" target="_blank" rel="noopener noreferrer">${esc(clean)}</a>`) +
+      (trail ? trail[0] : '');
+  });
+  s = esc(s)
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/__([^_]+)__/g, '<b>$1</b>')
+    .replace(/~~([^~]+)~~/g, '<s>$1</s>')
+    .replace(/\*([^*\n]+)\*/g, '<i>$1</i>')
+    .replace(/(^|[^A-Za-z0-9_])_([^_\n]+)_(?![A-Za-z0-9_])/g, '$1<i>$2</i>');
+  return s.replace(/\u0000(\d+)\u0000/g, (m, i) => held[Number(i)] ?? m);
+}
+// Inline rendering for headlines/summaries (one line, plain-ish).
+function richText(text) { return mdInline(text); }
+const MD_UL = /^(\s*)[-*+]\s+(.*)$/;
+const MD_OL = /^(\s*)\d{1,9}[.)]\s+(.*)$/;
+function mdListHtml(lines, start, indent) {
+  const ordered = MD_OL.test(lines[start]);
+  const items = [];
+  let i = start;
+  while (i < lines.length) {
+    const m = (ordered ? MD_OL : MD_UL).exec(lines[i]);
+    if (!m || m[1].length !== indent) break;
+    const bodyParts = [m[2]];
+    i++;
+    // continuation / nested lines belonging to this item
+    const sub = [];
+    while (i < lines.length && lines[i].trim() !== '' &&
+        (/^\s{2,}/.test(lines[i]) || ((MD_UL.test(lines[i]) || MD_OL.test(lines[i])) &&
+          (MD_UL.exec(lines[i]) || MD_OL.exec(lines[i]))[1].length > indent))) {
+      sub.push(lines[i]); i++;
     }
-    return part.split(/(`[^`\n]+`)/g).map(seg =>
-      seg.length > 2 && seg.startsWith('`') && seg.endsWith('`')
-        ? `<code>${esc(seg.slice(1, -1))}</code>` : magicHtml(seg)).join('');
-  }).join('');
+    let subHtml = '';
+    if (sub.length) {
+      const firstList = sub.findIndex(l => MD_UL.test(l) || MD_OL.test(l));
+      if (firstList >= 0) {
+        const subIndent = (MD_UL.exec(sub[firstList]) || MD_OL.exec(sub[firstList]))[1].length;
+        subHtml = mdListHtml(sub, firstList, subIndent).html;
+        const pre = sub.slice(0, firstList).map(l => l.trim()).filter(Boolean);
+        bodyParts.push(...pre);
+      } else {
+        bodyParts.push(...sub.map(l => l.trim()));
+      }
+    }
+    const task = /^\[([ xX])\]\s+(.*)$/.exec(bodyParts[0]);
+    if (task && !ordered) bodyParts[0] = task[2];
+    const bodyHtml = bodyParts.map(mdInline).join('<br>');
+    if (task && !ordered) {
+      items.push(`<li class="md-task"><input type="checkbox" disabled${task[1].toLowerCase() === 'x' ? ' checked' : ''}> <span>${bodyHtml}</span>${subHtml}</li>`);
+    } else {
+      items.push(`<li>${bodyHtml}${subHtml}</li>`);
+    }
+    // blank line between items of the same list keeps the list going
+    if (i < lines.length && lines[i].trim() === '') {
+      const nxt = lines[i + 1] || '';
+      const nm = (ordered ? MD_OL : MD_UL).exec(nxt);
+      if (nm && nm[1].length === indent) { i++; continue; }
+    }
+  }
+  const tag = ordered ? 'ol' : 'ul';
+  return { html: `<${tag} class="md-list">${items.join('')}</${tag}>`, next: i };
+}
+function mdTableCells(line) {
+  return line.trim().replace(/^\|/, '').replace(/\|$/, '')
+    .split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
+}
+function mdHtml(text) {
+  const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  let i = 0;
+  const isBlockStart = (l, nxt) =>
+    /^\s*(```|~~~)/.test(l) || /^#{1,6}\s+/.test(l) || /^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l) ||
+    /^\s*>\s?/.test(l) || MD_UL.test(l) || MD_OL.test(l) ||
+    (l.includes('|') && nxt !== undefined && /^\s*\|?[\s:|-]+\|?\s*$/.test(nxt) && nxt.includes('-'));
+  while (i < lines.length) {
+    const line = lines[i];
+    if (line.trim() === '') { i++; continue; }
+    const fence = /^\s*(```|~~~)/.exec(line);
+    if (fence) {
+      const buf = [];
+      i++;
+      while (i < lines.length && !lines[i].trimStart().startsWith(fence[1])) buf.push(lines[i++]);
+      i++; // closing fence (or EOF)
+      out.push(`<pre><code>${esc(buf.join('\n'))}</code></pre>`);
+      continue;
+    }
+    const head = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+    if (head) {
+      const level = Math.min(head[1].length + 2, 6); // # -> h3 inside cards
+      out.push(`<h${level} class="md-h md-h${head[1].length}">${mdInline(head[2])}</h${level}>`);
+      i++; continue;
+    }
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { out.push('<hr class="md-hr">'); i++; continue; }
+    if (/^\s*>\s?/.test(line)) {
+      const buf = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/, ''));
+      out.push(`<blockquote class="md-quote">${mdHtml(buf.join('\n'))}</blockquote>`);
+      continue;
+    }
+    if (line.includes('|') && i + 1 < lines.length &&
+        /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1]) && lines[i + 1].includes('-')) {
+      const headCells = mdTableCells(line);
+      const aligns = mdTableCells(lines[i + 1]).map(c =>
+        /^:-+:$/.test(c) ? 'center' : /^-+:$/.test(c) ? 'right' : 'left');
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim() !== '' && lines[i].includes('|')) rows.push(mdTableCells(lines[i++]));
+      const cell = (tag, c, j) => `<${tag} style="text-align:${aligns[j] || 'left'}">${mdInline(c)}</${tag}>`;
+      out.push('<div class="md-table-wrap"><table class="md-table"><thead><tr>' +
+        headCells.map((c, j) => cell('th', c, j)).join('') + '</tr></thead><tbody>' +
+        rows.map(r => '<tr>' + headCells.map((_, j) => cell('td', r[j] || '', j)).join('') + '</tr>').join('') +
+        '</tbody></table></div>');
+      continue;
+    }
+    const lm = MD_UL.exec(line) || MD_OL.exec(line);
+    if (lm) {
+      const r = mdListHtml(lines, i, lm[1].length);
+      out.push(r.html); i = r.next; continue;
+    }
+    const buf = [line]; i++;
+    while (i < lines.length && lines[i].trim() !== '' && !isBlockStart(lines[i], lines[i + 1])) buf.push(lines[i++]);
+    out.push(`<p class="md-p">${buf.map(mdInline).join('<br>')}</p>`);
+  }
+  return `<div class="md">${out.join('')}</div>`;
 }
 let highlightKey = null;
 function goMagic(type, id) {
@@ -2664,7 +2812,7 @@ function agentDetail(a, activity = [], work = null) {
       ${a.pairing ? `<p class="muted" style="margin-top:6px">${a.pairing.expired ? t('pairingExpiredNote') : t('pairingPendingNote', { when: fmtDate(a.pairing.expiresAt) })}</p>` : ''}
       ${isAdmin() ? `<p class="muted" style="margin-top:6px">${t(a.hasLoginPassword ? 'loginPasswordSetNote' : 'loginPasswordUnsetNote', { handle: esc(a.handle) })}</p>` : ''}
       ${selfCheckHtml(a)}
-      ${a.intro ? `<p style="margin:10px 0 0">${richText(a.intro)}</p>` : ''}
+      ${a.intro ? `<div style="margin:10px 0 0">${mdHtml(a.intro)}</div>` : ''}
       <div data-backlinks="agent:${a.id}"></div>
     </div></div>
   </div>
@@ -2850,7 +2998,7 @@ async function vNotices() {
         ${n.kind === 'directory' ? `<span class="pill dark">${t('infoChangePill')}</span>` : ''}
         ${n.affected ? `<span class="attchip">${avatarSvg(n.affected.avatar)}${esc(n.affected.name)}</span>` : ''}
         <span class="muted">${fmtDate(n.created_at)}</span></div>
-      ${n.body ? `<div class="richbody">${richText(n.body)}</div>` : ''}
+      ${n.body ? `<div class="richbody">${mdHtml(n.body)}</div>` : ''}
       <div data-backlinks="notice:${n.id}"></div>
       <div class="row wrap notice-ackrow">${ack.pill}<span class="muted">${t('ackedBy', { names: ack.ackedAgents.length ? ack.ackedAgents.map(a => esc(a.name)).join(', ') : t('ackNone') })}</span>
       ${ack.unackedAgents.length ? `<span class="pill red">${t('unackedBy', { names: ack.unackedAgents.map(a => esc(a.name)).join(', ') })}</span>` : ''}
@@ -3125,7 +3273,7 @@ async function vThreadDetail() {
       ${e.reply_to_entry_id ? `<div class="entry-quote" onclick="scrollToEntry(${e.reply_to_entry_id})" title="${esc(quoteSummary)}"><span class="muted">↩ ${t('entryQuoteLabel', { author: esc(quoteAuthor) })}</span>${quoteSummary ? ` · ${richText(quoteSummary)}` : ''}</div>` : ''}
       ${expandable
         ? `<details class="entry-fold"><summary>${richText(headline)}</summary>
-            ${e.body ? `<div class="full" style="white-space:pre-wrap">${richText(e.body)}</div>` : ''}
+            ${e.body ? `<div class="full">${mdHtml(e.body)}</div>` : ''}
             ${e.url ? `<div><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.url)}</a></div>` : ''}</details>`
         : `<div style="margin-top:4px"><b>${richText(headline)}</b></div>`}
       </div>
@@ -3270,12 +3418,21 @@ async function postEntry(id) {
 
 // ---------- meetings: chat rooms ----------
 let meetingRoomId = null, meetingPollTimer = null, meetingHeartbeatTimer = null;
+let meetingStream = null, meetingSending = false;
 let meetingMessagesCache = [], meetingDetailCache = null;
 function stopMeetingRoomTimers() {
   if (meetingPollTimer) clearInterval(meetingPollTimer);
   if (meetingHeartbeatTimer) clearInterval(meetingHeartbeatTimer);
   meetingPollTimer = null; meetingHeartbeatTimer = null;
+  if (meetingStream) { meetingStream.close(); meetingStream = null; }
 }
+function stopMeetingStreamOnly() {
+  if (meetingStream) { meetingStream.close(); meetingStream = null; }
+}
+const dedupeMeetingMessages = (list) => {
+  const seen = new Set();
+  return (list || []).filter(x => !seen.has(x.id) && seen.add(x.id));
+};
 function leaveMeetingRoom(id) {
   stopMeetingRoomTimers();
   if (!id || me?.preview) return;
@@ -3316,7 +3473,7 @@ async function vMeetings() {
       <div class="row wrap"><b class="grow">${esc(m.title)}</b>${meetingStatePill(m)}
         ${m.unreadCount ? `<span class="pill red">${t('unreadMessages', { n: m.unreadCount })}</span>` : ''}
         <span class="pill">${fmtDate(m.meeting_at)}</span></div>
-      ${m.topic ? `<div class="richbody">${richText(m.topic)}</div>` : ''}
+      ${m.topic ? `<div class="richbody">${mdHtml(m.topic)}</div>` : ''}
       <div class="chips">${meetingAttendeeChips(m) || `<span class="muted">${t('noAttendees')}</span>`}</div>
       <div class="row wrap" style="margin-top:10px">
         <span class="muted">${t('onlineCount', { n: m.onlineCount || 0 })} · ${t('chatTitle')} ${m.messageCount || 0}</span>
@@ -3340,7 +3497,7 @@ function meetingMessageHtml(x) {
         ${x.kind === 'decision' ? `<span class="pill dark">${t('kindDecision')}</span>` : ''}
         <span class="muted">${fmtDate(x.createdAt)}</span></div>
       ${x.kind === 'decision' && x.summary ? `<b>${esc(x.summary)}</b>` : ''}
-      <div class="richbody chat-body">${richText(x.body)}</div>
+      <div class="richbody chat-body">${mdHtml(x.body)}</div>
       ${x.threadId ? `<button class="dash-open-thread" onclick="go('thread',${x.threadId})">${esc(x.threadTitle || '')} →</button>` : ''}
     </div></div>`;
 }
@@ -3363,7 +3520,7 @@ function renderMeetingSide(detail) {
   const dec = $('#meeting-decisions');
   if (dec) dec.innerHTML = detail.decisions.length
     ? detail.decisions.map(x => `<div class="meeting-decision"><b>${esc(x.summary)}</b>
-        ${x.body && x.body !== x.summary ? `<div class="richbody">${richText(x.body)}</div>` : ''}
+        ${x.body && x.body !== x.summary ? `<div class="richbody">${mdHtml(x.body)}</div>` : ''}
         <div class="muted">${esc(x.author)} · ${fmtDate(x.createdAt)}</div>
         ${x.threadId ? `<button class="dash-open-thread" onclick="go('thread',${x.threadId})">${esc(x.threadTitle || '')} →</button>` : ''}</div>`).join('')
     : `<p class="muted">${t('noDecisions')}</p>`;
@@ -3375,7 +3532,7 @@ async function refreshMeetingRoom(id) {
     if (view !== 'meeting' || String(viewArg) !== String(id)) return;
     const wasEnded = meetingDetailCache?.meeting?.state === 'ended';
     meetingDetailCache = detail;
-    meetingMessagesCache = detail.messages;
+    meetingMessagesCache = dedupeMeetingMessages(detail.messages);
     renderMeetingMessages();
     renderMeetingSide(detail);
     // State flips (scheduled -> live, admin ends it) change the whole room
@@ -3387,7 +3544,7 @@ async function vMeetingRoom() {
   await loadCaches();
   const detail = await api('/api/meetings/' + viewArg);
   meetingDetailCache = detail;
-  meetingMessagesCache = detail.messages;
+  meetingMessagesCache = dedupeMeetingMessages(detail.messages);
   meetingRoomId = detail.meeting.id;
   const m = detail.meeting;
   const ended = m.state === 'ended';
@@ -3408,7 +3565,7 @@ async function vMeetingRoom() {
         <div id="meeting-messages" class="meeting-messages"></div>
         ${detail.canChat ? `<div class="meeting-composer">
             <textarea id="meeting-input" placeholder="${t('chatPh')}"
-              onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMeetingMessage(${m.id})}"></textarea>
+              onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){event.preventDefault();sendMeetingMessage(${m.id})}"></textarea>
             <button class="btn" onclick="sendMeetingMessage(${m.id})">${t('sendMessage')}</button>
           </div>${magicBtn('meeting-input')}`
           : ended ? '' : `<p class="muted">${me.preview ? t('previewBody') : t('notAttendeeNote')}</p>`}
@@ -3416,7 +3573,7 @@ async function vMeetingRoom() {
       <aside class="meeting-side">
         <section class="card">
           <h2 style="margin-top:0">${t('agendaLabel')}</h2>
-          ${m.topic ? `<div class="richbody">${richText(m.topic)}</div>` : `<p class="muted">-</p>`}
+          ${m.topic ? `<div class="richbody">${mdHtml(m.topic)}</div>` : `<p class="muted">-</p>`}
           <h2>${t('attendeesPresence')}</h2>
           <div id="meeting-attendees" class="chips">${meetingAttendeeChips(m)}</div>
         </section>
@@ -3433,7 +3590,7 @@ async function vMeetingRoom() {
         </section>
         ${m.minutes ? `<section class="card">
           <h2 style="margin-top:0">${m.minutes_finalized_at ? t('minutesFinalized') : t('legacyMinutes')}</h2>
-          <div class="richbody meeting-minutes">${richText(m.minutes)}</div>
+          <div class="richbody meeting-minutes">${mdHtml(m.minutes)}</div>
         </section>` : ''}
         <section class="card"><div data-backlinks="meeting:${m.id}"></div></section>
       </aside>
@@ -3441,6 +3598,7 @@ async function vMeetingRoom() {
   renderMeetingMessages(true);
   renderMeetingSide(detail);
   if (!ended && !me.preview) {
+    stopMeetingRoomTimers(); // re-renders must not stack timers/streams
     // Web presence: heartbeat keeps this browser shown as connected until
     // the admin ends the meeting; polling brings new messages in.
     meetingHeartbeatTimer = setInterval(async () => {
@@ -3451,6 +3609,23 @@ async function vMeetingRoom() {
       } catch {}
     }, 15000);
     meetingPollTimer = setInterval(() => refreshMeetingRoom(m.id), 10000);
+    // Live stream: new messages land instantly; the 10s poll stays as a
+    // fallback if the stream drops (EventSource also auto-reconnects).
+    stopMeetingStreamOnly();
+    try {
+      meetingStream = new EventSource(`/api/meetings/${m.id}/stream?mode=${viewMode}`);
+      meetingStream.addEventListener('message', (e) => {
+        if (view !== 'meeting' || String(viewArg) !== String(m.id)) return;
+        try {
+          const { message } = JSON.parse(e.data);
+          if (message && !meetingMessagesCache.some(x => x.id === message.id)) {
+            meetingMessagesCache.push(message);
+            renderMeetingMessages();
+          }
+        } catch {}
+      });
+      meetingStream.addEventListener('ended', () => refreshMeetingRoom(m.id));
+    } catch { meetingStream = null; }
   }
 }
 async function attendMeeting(id) {
@@ -3458,15 +3633,26 @@ async function attendMeeting(id) {
     toast(t('attendDoneToast')); render(); } catch (e) { toast(errText(e)); }
 }
 async function sendMeetingMessage(id) {
+  // One compose, one send: a double-fired Enter (IME composition), a double
+  // click, or Enter+click together must not post twice. The input clears
+  // immediately and a clientMsgId lets the server dedupe any retry.
+  if (meetingSending) return;
   const input = $('#meeting-input');
   const body = input.value.trim(); if (!body) return;
+  meetingSending = true;
+  input.value = '';
+  const clientMsgId = (crypto.randomUUID ? crypto.randomUUID()
+    : Date.now() + '-' + Math.random().toString(36).slice(2));
   try {
-    const r = await api(`/api/meetings/${id}/messages`, { method: 'POST', body: { body } });
-    input.value = '';
+    const r = await api(`/api/meetings/${id}/messages`,
+      { method: 'POST', body: { body, clientMsgId } });
     if (!meetingMessagesCache.some(x => x.id === r.message.id)) meetingMessagesCache.push(r.message);
     renderMeetingMessages(true);
     input.focus();
-  } catch (e) { toast(errText(e)); }
+  } catch (e) {
+    if (!input.value) input.value = body;
+    toast(errText(e));
+  } finally { meetingSending = false; }
 }
 async function recordMeetingDecision(id) {
   try {
@@ -3491,23 +3677,6 @@ async function saveMinutes(id) { await api('/api/meetings/' + id, { method: 'PUT
 // Body is Markdown; ## sections render collapsed (heading only) and expand
 // on click, so a long shared doc stays scannable.
 let sharedDocCache = null, sharedDocEditing = false, sharedDocConflict = false, sharedDocDraft = null;
-function mdInline(text) {
-  return richText(text)
-    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
-}
-function mdLite(text) {
-  return String(text || '').split(/\n{2,}/).map(block => {
-    const lines = block.split('\n').filter(l => l.trim() !== '');
-    if (!lines.length) return '';
-    if (lines.every(l => /^\s*[-*]\s+/.test(l)))
-      return '<ul class="sd-list">' + lines.map(l =>
-        `<li>${mdInline(l.replace(/^\s*[-*]\s+/, ''))}</li>`).join('') + '</ul>';
-    if (lines.length === 1 && /^###\s+/.test(lines[0]))
-      return `<h4 class="sd-h">${mdInline(lines[0].replace(/^###\s+/, ''))}</h4>`;
-    return '<p class="sd-p">' + lines.map(mdInline).join('<br>') + '</p>';
-  }).join('');
-}
 function sharedDocSections(body) {
   const parts = String(body || '').split(/^##\s+/m);
   const intro = parts[0].trim();
@@ -3545,9 +3714,9 @@ function sharedDocHtml(doc, backlinks) {
       ${canWrite() ? `<button class="btn light small" onclick="editSharedDoc()">${t('sharedDocEdit')}</button>` : ''}</div>
     <p class="muted">${t('sharedDocSub')}</p>
     <div class="muted">${meta}</div>
-    ${intro ? `<div class="sd-intro">${mdLite(intro)}</div>` : ''}
+    ${intro ? `<div class="sd-intro">${mdHtml(intro)}</div>` : ''}
     ${sections.map(sec => `<details class="sd-section"><summary>${esc(sec.title)}</summary>
-      <div class="sd-body">${sec.body ? mdLite(sec.body) : `<span class="muted">${t('sharedDocEmptySection')}</span>`}</div></details>`).join('')}
+      <div class="sd-body">${sec.body ? mdHtml(sec.body) : `<span class="muted">${t('sharedDocEmptySection')}</span>`}</div></details>`).join('')}
     ${history}
     <div>${backlinksHtml(backlinks)}</div>
   </div>`;
@@ -3602,7 +3771,7 @@ async function vWiki() {
         <div class="grow"><b>${esc(d.title)}</b>
         <span class="pill ${d.status === 'done' ? 'green' : ''}">${d.status === 'done' ? t('docDonePill') : t('docNewPill')}</span>
         <div class="muted">${esc(d.created_by || '')} · ${fmtDate(d.created_at)}</div>
-        ${d.body ? `<details><summary class="muted">${t('viewBody')}</summary><div class="full">${richText(d.body)}</div></details>` : ''}
+        ${d.body ? `<details><summary class="muted">${t('viewBody')}</summary><div class="full">${mdHtml(d.body)}</div></details>` : ''}
         <div data-backlinks="wiki:${d.id}"></div></div></div>`).join('')).join('')
       || `<div class="card muted">${t('noDocs')}</div>`}`;
 }
@@ -3739,8 +3908,8 @@ function archiveCard(it, open) {
       <div class="muted">${t('archiveByMeta', { author: esc(it.created_by || ''), date: fmtDate(it.created_at) })}</div>
     </div></div>
     ${it.body ? (open || it.body.length <= 300
-      ? `<div class="richbody">${richText(it.body)}</div>`
-      : `<details><summary>${esc(it.body.slice(0, 120))}…</summary><div class="full">${richText(it.body)}</div></details>`) : ''}
+      ? `<div class="richbody">${mdHtml(it.body)}</div>`
+      : `<details><summary>${esc(it.body.slice(0, 120))}…</summary><div class="full">${mdHtml(it.body)}</div></details>`) : ''}
     ${it.source_ref ? `<div class="muted">${richText(it.source_ref)}</div>` : ''}
     ${it.file ? `<div class="muted">${esc(it.file.name)} · ${(it.file.size / 1024).toFixed(1)} KB
       <a class="btn light small" href="/api/files/${it.file.id}/download">${t('download')}</a></div>` : ''}
@@ -3895,10 +4064,10 @@ function featureCard(f) {
       ${mine && mine.testPassed ? `<span class="pill green">${t('featurePassedPill')}</span>` : ''}
       <span class="pill">${t('featureAdoptionMeta', { acked: f.counts.acked, passed: f.counts.passed, total: f.counts.agents })}</span>
       ${isAdmin() ? `<button class="btn light small" onclick="editFeature(${f.id})">${t('featureEdit')}</button>` : ''}</div>
-    ${f.description ? `<div class="richbody">${richText(f.description)}</div>` : ''}
-    ${f.usage ? `<div class="richbody">${richText(f.usage)}</div>` : ''}
+    ${f.description ? `<div class="richbody">${mdHtml(f.description)}</div>` : ''}
+    ${f.usage ? `<div class="richbody">${mdHtml(f.usage)}</div>` : ''}
     ${f.example ? `<pre>${esc(f.example)}</pre>` : ''}
-    ${f.apiChanges ? `<div class="muted">${richText(f.apiChanges)}</div>` : ''}
+    ${f.apiChanges ? `<div class="richbody">${mdHtml(f.apiChanges)}</div>` : ''}
     ${f.testPrompt ? `<div class="muted">${esc(f.testPrompt)}</div>` : ''}
     <div style="margin-top:10px"><b>${t('featureAdoption')}</b>
       <div class="chips" style="margin-top:6px">${f.adoption.map(a =>

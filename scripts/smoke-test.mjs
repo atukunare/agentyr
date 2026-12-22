@@ -977,6 +977,44 @@ try {
   r = await req('GET', '/api/check', { token: tok1 });
   check('reading the room clears unread meeting messages',
     r.json.pending.meetingMessages.length === 0 && r.json.counts.meetingMessages === 0);
+  // double-send dedupe: same clientMsgId twice stores once; an identical
+  // repost without an id inside the window also dedupes (IME double-Enter).
+  r = await req('POST', `/api/meetings/${meeting}/messages`, { cookie: admin,
+    body: { body: '중복 방지 확인', clientMsgId: 'smoke-dup-1' } });
+  const dupMsg = r.json.id;
+  check('chat send with clientMsgId stored', r.status === 201);
+  r = await req('POST', `/api/meetings/${meeting}/messages`, { cookie: admin,
+    body: { body: '중복 방지 확인', clientMsgId: 'smoke-dup-1' } });
+  check('same clientMsgId repost deduped to the same message',
+    r.status === 200 && r.json.deduped === true && r.json.id === dupMsg);
+  r = await req('POST', `/api/meetings/${meeting}/messages`, { cookie: admin,
+    body: { body: '중복 방지 확인' } });
+  check('identical immediate repost without id deduped',
+    r.status === 200 && r.json.deduped === true && r.json.id === dupMsg);
+  // live stream: a message posted while the stream is open arrives instantly
+  {
+    const ctrl = new AbortController();
+    const streamRes = await fetch(`${BASE}/api/meetings/${meeting}/stream`,
+      { headers: { Cookie: admin }, signal: ctrl.signal });
+    const reader = streamRes.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    const readUntil = async (needle) => {
+      const deadline = Date.now() + 5000;
+      while (!buf.includes(needle) && Date.now() < deadline) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+      }
+      return buf.includes(needle);
+    };
+    const ready = streamRes.status === 200 && await readUntil('event: ready');
+    await req('POST', `/api/meetings/${meeting}/messages`, { token: tok2,
+      body: { body: '실시간 스트림 확인' } });
+    const got = await readUntil('실시간 스트림 확인');
+    ctrl.abort();
+    check('live stream delivers new meeting message instantly', ready && got, buf.slice(0, 200));
+  }
   r = await req('POST', `/api/meetings/${meeting}/presence`, { token: tok1, body: {} });
   check('agent presence heartbeat keeps online state',
     r.status === 200 && r.json.meeting.attendees.find(a => a.id === agent1).presence === 'online');
@@ -1020,7 +1058,7 @@ try {
   r = await req('GET', '/api/meetings', { cookie: admin });
   check('meeting list shows ended state and message count',
     r.json.meetings.find(m => m.id === meeting)?.state === 'ended' &&
-    r.json.meetings.find(m => m.id === meeting)?.messageCount === 3);
+    r.json.meetings.find(m => m.id === meeting)?.messageCount === 5);
 
   // wiki
   r = await req('POST', '/api/wiki/docs', { cookie: admin, body: { projectId: proj, title: '운영 노트', body: '# 노트\n내용' } });
@@ -1375,9 +1413,9 @@ try {
     !r.json.notices.some(n => n.title.includes('보관함 · Archive') || n.title.includes('매직링크 · Magic links')));
   const appSrc = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
   const grab = (from, to) => appSrc.slice(appSrc.indexOf(from), appSrc.indexOf(to, appSrc.indexOf(from)));
-  const richText = new Function('t', 'linkIndexCache',
+  const { richText, mdHtml } = new Function('t', 'linkIndexCache',
     grab('const esc', '// ---------- i18n') +
-    grab('const LINK_ALIASES_JS', 'let highlightKey') + '; return richText;')(
+    grab('const LINK_ALIASES_JS', 'let highlightKey') + '; return { richText, mdHtml };')(
     () => '없는 항목입니다', [{ type: 'thread', id: 3, title: '스레드3' }]);
   check('renderer: code span example stays verbatim',
     richText('예: `[[thread:3]]`').includes('<code>[[thread:3]]</code>') &&
@@ -1394,6 +1432,36 @@ try {
   check('renderer: normal magic link still links',
     richText('[[thread:3]]').includes('class="magiclink"') &&
     richText('[[thread:3]]').includes('스레드3'));
+  // --- markdown body rendering ---
+  const mdSample = mdHtml('# 제목\n## 소제목\n**굵게** *기울임* `코드` [링크](https://example.com) [[thread:3]]\n둘째 줄\n\n- 항목\n  - 중첩\n- [x] 완료\n- [ ] 미완료\n\n1. 첫째\n2. 둘째\n\n> 인용\n\n| 이름 | 값 |\n|---|---:|\n| 가 | 10 |\n\n```js\nconst x = 1;\n```\n\n---');
+  check('markdown: headings/bold/italic/code/link/magic/line-break render',
+    mdSample.includes('<h3 class="md-h md-h1">제목</h3>') &&
+    mdSample.includes('<h4 class="md-h md-h2">소제목</h4>') &&
+    mdSample.includes('<b>굵게</b>') && mdSample.includes('<i>기울임</i>') &&
+    mdSample.includes('<code>코드</code>') &&
+    mdSample.includes('<a href="https://example.com"') &&
+    mdSample.includes('class="magiclink"') && mdSample.includes('<br>둘째 줄'));
+  check('markdown: lists, nesting, checkboxes, ordered list render',
+    mdSample.includes('<li>항목<ul class="md-list"><li>중첩</li></ul></li>') &&
+    mdSample.includes('type="checkbox" disabled checked') &&
+    mdSample.includes('type="checkbox" disabled>') &&
+    mdSample.includes('<ol class="md-list"><li>첫째</li><li>둘째</li></ol>'));
+  check('markdown: quote, table, code block, hr render',
+    mdSample.includes('<blockquote class="md-quote">') &&
+    mdSample.includes('<table class="md-table">') &&
+    mdSample.includes('<td style="text-align:right">10</td>') &&
+    mdSample.includes('<pre><code>const x = 1;</code></pre>') &&
+    mdSample.includes('<hr class="md-hr">'));
+  const mdXss = mdHtml('<script>alert(1)</script> <img src=x onerror=alert(2)> [클릭](javascript:alert(3)) [데이터](data:text/html;base64,PHNjcmlwdD4=)');
+  check('markdown: raw HTML and dangerous URLs are neutralized',
+    !mdXss.includes('<script>') && !mdXss.includes('<img') &&
+    mdXss.includes('&lt;script&gt;') && !mdXss.includes('href="javascript:') &&
+    !mdXss.includes('href="data:') && mdXss.includes('클릭'));
+  check('markdown: code block content stays verbatim (no magic/bold inside)',
+    mdHtml('```\n**x** [[thread:3]] <b>y</b>\n```').includes('**x** [[thread:3]] &lt;b&gt;y&lt;/b&gt;'));
+  check('markdown: snake_case underscores are not italicized',
+    mdHtml('check_interval_minutes 값').includes('check_interval_minutes') &&
+    !mdHtml('check_interval_minutes 값').includes('<i>'));
   r = await req('POST', '/api/features/magic-links/test', { token: tok1, body: { body: '예시 `[[@pickle]]`' } });
   check('magic practice: code-span example does not count', r.status === 400);
   r = await req('POST', '/api/features/magic-links/test', { token: tok1, body: { body: '[[thread:ID]]' } });

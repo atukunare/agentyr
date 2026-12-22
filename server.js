@@ -152,6 +152,9 @@ addColumn('agents', 'self_check_required', 'INTEGER DEFAULT 0');
 addColumn('agents', 'login_password_hash', 'TEXT');
 addColumn('agents', 'login_password_set_at', 'TEXT');
 addColumn('meetings', 'ended_at', 'TEXT');
+addColumn('meeting_messages', 'client_msg_id', 'TEXT');
+db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_meeting_messages_client_msg
+  ON meeting_messages(meeting_id, client_msg_id) WHERE client_msg_id IS NOT NULL`);
 addColumn('meetings', 'minutes_finalized_at', 'TEXT');
 addColumn('deliverables', 'is_test', 'INTEGER DEFAULT 0');
 addColumn('projects', 'archived_at', 'TEXT');
@@ -1528,6 +1531,14 @@ function meetingMessages(mid, since = 0) {
     LEFT JOIN threads t ON t.id=mm.thread_id
     WHERE mm.meeting_id=? AND mm.id>? ORDER BY mm.id`).all(mid, since).map(meetingMessageView);
 }
+// Live meeting stream (SSE): browsers/agents keeping the room open get new
+// messages the moment they land, instead of waiting for the next poll.
+const meetingStreamClients = new Map(); // meetingId -> Set<res>
+function broadcastMeetingEvent(mid, event, data) {
+  const set = meetingStreamClients.get(mid); if (!set) return;
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const res of set) { try { res.write(payload); } catch { set.delete(res); } }
+}
 function markMeetingRead(mid, agentId) {
   const last = db.prepare('SELECT COALESCE(MAX(id),0) id FROM meeting_messages WHERE meeting_id=?').get(mid).id;
   db.prepare(`INSERT INTO meeting_message_reads(meeting_id,agent_id,last_read_message_id,updated_at)
@@ -1693,7 +1704,9 @@ function auth(req) {
     return a ? { role: 'agent', agent: a } : null;
   }
   const st = sessionState(req);
-  const mode = String(req.headers['x-agentyr-mode'] || '').toLowerCase();
+  let mode = String(req.headers['x-agentyr-mode'] || '').toLowerCase();
+  if (!mode && /\/stream(\?|$)/.test(req.url || ''))
+    mode = String(new URL(req.url, 'http://x').searchParams.get('mode') || '').toLowerCase();
   if (mode === 'agent') {
     if (st.agent) return { role: 'agent', agent: st.agent };
     if (st.admin) return { role: 'agent', agent: previewAgent(req), preview: true };
@@ -2711,7 +2724,7 @@ async function api(req, res, url) {
       ORDER BY m.meeting_at`).all(me.agent.id);
     return send(res, 200, { meetings: rows.map(m => ({ ...meetingView(m, me), attended: !!m.attended })) });
   }
-  const meetMatch = /^\/api\/meetings\/(\d+)(\/attend|\/messages|\/presence|\/leave|\/decisions|\/end)?$/.exec(p);
+  const meetMatch = /^\/api\/meetings\/(\d+)(\/attend|\/messages|\/presence|\/leave|\/decisions|\/end|\/stream)?$/.exec(p);
   if (meetMatch) {
     const mid = Number(meetMatch[1]);
     const action = meetMatch[2] || '';
@@ -2742,6 +2755,27 @@ async function api(req, res, url) {
       return send(res, 200, { meeting: meetingView(m, me), messages,
         decisions: meetingMessages(mid).filter(x => x.kind === 'decision') });
     }
+    if (action === '/stream' && method === 'GET') {
+      if (!needAny()) return;
+      const m = meetingRow(); if (!m) return send(res, 404, { error: 'no meeting' });
+      if (me.role === 'agent' && !isMeetingAttendee(mid, me.agent.id))
+        return send(res, 403, { error: 'not an attendee of this meeting' });
+      touchMeetingPresence(mid, me);
+      res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+      res.write(`event: ready\ndata: ${JSON.stringify({ meetingId: mid })}\n\n`);
+      if (!meetingStreamClients.has(mid)) meetingStreamClients.set(mid, new Set());
+      meetingStreamClients.get(mid).add(res);
+      const beat = setInterval(() => {
+        touchMeetingPresence(mid, me);
+        try { res.write(': heartbeat\n\n'); } catch {}
+      }, 15000);
+      req.on('close', () => {
+        clearInterval(beat);
+        meetingStreamClients.get(mid)?.delete(res);
+      });
+      return;
+    }
     if (action === '/messages' && method === 'POST') {
       if (!needAny()) return;
       const m = meetingRow(); if (!m) return send(res, 404, { error: 'no meeting' });
@@ -2752,9 +2786,26 @@ async function api(req, res, url) {
       if (!text) return send(res, 400, { error: 'message body required' });
       const summary = String(body.summary || text.split('\n')[0]).trim().slice(0, 300);
       const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
-      const info = db.prepare(`INSERT INTO meeting_messages(meeting_id,kind,summary,body,author,author_agent_id)
-        VALUES(?,'message',?,?,?,?)`)
-        .run(mid, summary, text, author, me.role === 'agent' ? me.agent.id : null);
+      const authorAgentId = me.role === 'agent' ? me.agent.id : null;
+      // Idempotent send: a double-fired Enter (IME composition), a double
+      // click, or a retried request must not store the message twice. The
+      // web client sends a clientMsgId per compose; API callers without one
+      // are deduped on identical author+body inside a 3-second window.
+      const clientMsgId = String(body.clientMsgId || '').trim().slice(0, 80) || null;
+      const dup = clientMsgId
+        ? db.prepare('SELECT id FROM meeting_messages WHERE meeting_id=? AND client_msg_id=?').get(mid, clientMsgId)
+        : db.prepare(`SELECT id FROM meeting_messages WHERE meeting_id=? AND kind='message'
+            AND body=? AND COALESCE(author_agent_id,0)=COALESCE(?,0) AND author=?
+            AND created_at >= datetime('now','-3 seconds') ORDER BY id DESC LIMIT 1`)
+            .get(mid, text, authorAgentId, author);
+      if (dup) {
+        touchMeetingPresence(mid, me);
+        const message = meetingMessages(mid, dup.id - 1)[0];
+        return send(res, 200, { id: dup.id, message, meeting: meetingView(m, me), deduped: true });
+      }
+      const info = db.prepare(`INSERT INTO meeting_messages(meeting_id,kind,summary,body,author,author_agent_id,client_msg_id)
+        VALUES(?,'message',?,?,?,?,?)`)
+        .run(mid, summary, text, author, authorAgentId, clientMsgId);
       const messageId = Number(info.lastInsertRowid);
       touchMeetingPresence(mid, me);
       if (me.role === 'agent') {
@@ -2763,6 +2814,7 @@ async function api(req, res, url) {
         markMeetingRead(mid, me.agent.id);
       }
       const message = meetingMessages(mid, messageId - 1)[0];
+      broadcastMeetingEvent(mid, 'message', { message });
       return send(res, 201, { id: messageId, message, meeting: meetingView(m, me) });
     }
     if (action === '/presence' && method === 'POST') {
@@ -2830,6 +2882,7 @@ async function api(req, res, url) {
         text: `${summary}\n${text}` });
       touchMeetingPresence(mid, me);
       const message = meetingMessages(mid, messageId - 1)[0];
+      broadcastMeetingEvent(mid, 'message', { message });
       return send(res, 201, { id: messageId, message, decisionPending: false,
         threadId, ...(threadId ? { threadPath: threadPath(threadId),
           threadUrl: (requestCtx.getStore()?.base || '') + threadPath(threadId) } : {}),
@@ -2845,6 +2898,7 @@ async function api(req, res, url) {
         // The chat record becomes the finalized minutes at declaration.
         finalizeMeetingMinutes(m);
       }
+      broadcastMeetingEvent(mid, 'ended', { meetingId: mid });
       const detail = meetingDetail(mid, me);
       return send(res, 200, { ok: true, ...detail });
     }

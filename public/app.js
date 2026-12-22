@@ -348,6 +348,7 @@ ko: {
   meetingAtLabel: '일시',
   topicLabel: '주제',
   attendeesLabel: '참석 에이전트',
+  toggleAllAttendees: '전체 선택/해제',
   noAgentsShort: '에이전트 없음',
   createMeetingBtn: '회의 등록',
   attendedPill: '✓ 참석',
@@ -1036,6 +1037,7 @@ en: {
   meetingAtLabel: 'Date & time',
   topicLabel: 'Topic',
   attendeesLabel: 'Attendee agents',
+  toggleAllAttendees: 'Select / clear all',
   noAgentsShort: 'No agents',
   createMeetingBtn: 'Create meeting',
   attendedPill: '✓ Attended',
@@ -3018,6 +3020,72 @@ async function ackNotice(id) {
   } catch (e) { toast(errText(e)); }
 }
 
+
+// ---------- smooth fold / unfold ----------
+// Folding used to re-render the whole screen (project groups) or snap
+// instantly (<details> records/sections), which felt like a refresh and
+// lost scroll/open state. Now only the folded part animates in place;
+// open <details> keys are remembered so later re-renders (completion
+// checks, polling) keep them open. No route/history changes.
+const openFoldKeys = new Set();
+const foldReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+function animateFoldHeight(el, open, onDone) {
+  const token = (el._foldToken = (el._foldToken || 0) + 1);
+  el._foldAnim?.cancel();
+  if (foldReducedMotion() || !el.animate) { onDone?.(); return; }
+  const start = open ? 0 : el.offsetHeight;
+  const end = open ? el.scrollHeight : 0;
+  if (start === end) { onDone?.(); return; }
+  el.style.overflow = 'hidden';
+  el.style.height = start + 'px';
+  const anim = el.animate(
+    [{ height: start + 'px', opacity: open ? .35 : 1 },
+     { height: end + 'px', opacity: open ? 1 : .35 }],
+    { duration: Math.min(380, Math.max(180, Math.abs(end - start) * .35)),
+      easing: 'cubic-bezier(.22,.61,.36,1)' });
+  el._foldAnim = anim;
+  anim.onfinish = () => {
+    if (el._foldToken !== token) return;
+    el.style.height = ''; el.style.overflow = ''; el._foldAnim = null;
+    onDone?.();
+  };
+}
+function ensureFoldBody(details) {
+  let body = details.querySelector(':scope > .fold-body');
+  if (body) return body;
+  body = document.createElement('div');
+  body.className = 'fold-body';
+  const summary = details.querySelector(':scope > summary');
+  let node = summary ? summary.nextSibling : details.firstChild;
+  while (node) { const next = node.nextSibling; body.appendChild(node); node = next; }
+  details.appendChild(body);
+  return body;
+}
+function setDetailsOpen(details, open, animate = true) {
+  details._foldTarget = open;
+  const key = details.dataset.foldKey;
+  if (key) { if (open) openFoldKeys.add(key); else openFoldKeys.delete(key); }
+  const body = ensureFoldBody(details);
+  if (!animate || foldReducedMotion()) {
+    body._foldAnim?.cancel(); body.style.height = ''; body.style.overflow = '';
+    details.open = open; return;
+  }
+  if (open) {
+    details.open = true;
+    animateFoldHeight(body, true);
+  } else {
+    animateFoldHeight(body, false, () => { details.open = false; });
+  }
+}
+document.addEventListener('click', (e) => {
+  const summary = e.target.closest?.('summary');
+  if (!summary || e.target.closest('a,button,input,select,textarea,label')) return;
+  const details = summary.parentElement;
+  if (!details || details.tagName !== 'DETAILS') return;
+  e.preventDefault();
+  setDetailsOpen(details, !(details._foldTarget ?? details.open));
+});
+
 // ---------- projects & threads ----------
 function goDecisionList() { threadStatus = 'decision'; threadProject = ''; return go('threads'); }
 let threadStatus = 'all', threadProject = '', showArchivedProjects = false, collapsed = JSON.parse(localStorage.getItem('agentyr-collapsed') || '{}');
@@ -3049,15 +3117,17 @@ async function vThreads() {
     : `<div class="card muted">${t('noDecision')}</div>`;
   const projBlock = (p, depth) => `
     <div class="projhead" style="margin-left:${depth * 22}px">
-      <button onclick="toggleProj(${p.id})">${collapsed[p.id] ? '▸' : '▾'}</button> ${esc(p.name)}
+      <button class="proj-toggle" data-proj-toggle="${p.id}" aria-expanded="${collapsed[p.id] ? 'false' : 'true'}" onclick="toggleProj(${p.id},this)">${collapsed[p.id] ? '▸' : '▾'}</button> ${esc(p.name)}
       ${p.archived_at ? `<span class="pill">${t('projectArchivedPill')}</span>` : ''}
       ${isAdmin() ? `<button class="muted" title="${t('editProjectTitle')}" onclick="editProject(${p.id})">✎</button>
         <button class="muted" title="${t('moveUpTitle')}" onclick="moveProject(${p.id},-1)">↑</button>
         <button class="muted" title="${t('moveDownTitle')}" onclick="moveProject(${p.id},1)">↓</button>
         <button class="muted" title="${t('addSubTitle')}" onclick="addProject(${p.id})">${t('addSubBtn')}</button>` : ''}
     </div>
-    ${collapsed[p.id] ? '' : `<div style="margin-left:${depth * 22}px">${threadRows(p.id) || `<p class="muted" style="margin:4px 0 8px">${t('noThreadsInProject')}</p>`}</div>
-      ${kids(p.id).map(k => projBlock(k, depth + 1)).join('')}`}`;
+    <div class="proj-body" data-proj-body="${p.id}"${collapsed[p.id] ? ' hidden' : ''}>
+      <div style="margin-left:${depth * 22}px">${threadRows(p.id) || `<p class="muted" style="margin:4px 0 8px">${t('noThreadsInProject')}</p>`}</div>
+      ${kids(p.id).map(k => projBlock(k, depth + 1)).join('')}
+    </div>`;
   $('#main').innerHTML = `<div class="row"><div class="grow"><h1>${t('menuThreads')}</h1>
     <p class="sub">${t('threadsSub')}</p></div>
     ${isAdmin() ? `<button class="btn light" onclick="addProject(null)">${t('addProjectBtn')}</button>` : ''}
@@ -3070,7 +3140,17 @@ async function vThreads() {
     ${decisionMode ? decisionRows()
       : visibleProjects.length ? roots.map(p => projBlock(p, 0)).join('') : `<div class="card muted">${t('noProjects')}</div>`}`;
 }
-function toggleProj(id) { collapsed[id] = !collapsed[id]; localStorage.setItem('agentyr-collapsed', JSON.stringify(collapsed)); render(); }
+function toggleProj(id, btn) {
+  collapsed[id] = !collapsed[id];
+  localStorage.setItem('agentyr-collapsed', JSON.stringify(collapsed));
+  const body = document.querySelector(`[data-proj-body="${id}"]`);
+  const toggle = btn || document.querySelector(`[data-proj-toggle="${id}"]`);
+  if (!body) { render(); return; }
+  const open = !collapsed[id];
+  if (toggle) { toggle.textContent = open ? '▾' : '▸'; toggle.setAttribute('aria-expanded', String(open)); }
+  if (open) { body.hidden = false; animateFoldHeight(body, true); }
+  else animateFoldHeight(body, false, () => { body.hidden = true; });
+}
 async function addProject(parentId) {
   const name = prompt(parentId ? t('promptSubProjectName') : t('promptProjectName')); if (!name) return;
   await api('/api/projects', { method: 'POST', body: { name, parentId } }); render();
@@ -3272,7 +3352,7 @@ async function vThreadDetail() {
       ${canDeleteEntry(e) ? `<button class="btn light small btn-danger" onclick="deleteEntry(${x.id},${e.id})">${t('delete')}</button>` : ''}</div>
       ${e.reply_to_entry_id ? `<div class="entry-quote" onclick="scrollToEntry(${e.reply_to_entry_id})" title="${esc(quoteSummary)}"><span class="muted">↩ ${t('entryQuoteLabel', { author: esc(quoteAuthor) })}</span>${quoteSummary ? ` · ${richText(quoteSummary)}` : ''}</div>` : ''}
       ${expandable
-        ? `<details class="entry-fold"><summary>${richText(headline)}</summary>
+        ? `<details class="entry-fold" data-fold-key="entry:${x.id}:${e.id}"${openFoldKeys.has(`entry:${x.id}:${e.id}`) ? ' open' : ''}><summary>${richText(headline)}</summary>
             ${e.body ? `<div class="full">${mdHtml(e.body)}</div>` : ''}
             ${e.url ? `<div><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.url)}</a></div>` : ''}</details>`
         : `<div style="margin-top:4px"><b>${richText(headline)}</b></div>`}
@@ -3343,7 +3423,7 @@ async function submitEntryComplete(threadId, entryId) {
 function scrollToEntry(entryId) {
   const el = document.querySelector(`[data-entry-id="${entryId}"]`);
   if (!el) return;
-  const fold = el.querySelector('details.entry-fold'); if (fold) fold.open = true;
+  const fold = el.querySelector('details.entry-fold'); if (fold) setDetailsOpen(fold, true, false);
   el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   el.classList.add('highlight');
   setTimeout(() => el.classList.remove('highlight'), 1600);
@@ -3445,6 +3525,12 @@ function leaveMeetingRoom(id) {
 window.addEventListener('pagehide', () => {
   if (view === 'meeting' && viewArg) leaveMeetingRoom(viewArg);
 });
+// datetime-local value in the browser's local timezone (YYYY-MM-DDTHH:mm),
+// so the meeting form starts pre-filled with "now" and the admin just edits.
+const localDateTimeValue = (d = new Date()) => {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
 const meetingStateLabel = (state) => ({
   scheduled: t('meetingStateScheduled'), live: t('meetingStateLive'), ended: t('meetingStateEnded'),
 }[state] || state);
@@ -3464,10 +3550,10 @@ async function vMeetings() {
   $('#main').innerHTML = `<h1>${t('railMeetings')}</h1><p class="sub">${t('meetingsSub')}</p>
     ${isAdmin() ? `<div class="card"><b>${t('newMeeting')}</b>
       <label>${t('titleLabel')}</label><input id="mt-title">
-      <label>${t('meetingAtLabel')}</label><input id="mt-at" type="datetime-local">
+      <label>${t('meetingAtLabel')}</label><input id="mt-at" type="datetime-local" value="${localDateTimeValue()}">
       <label>${t('topicLabel')}</label><textarea id="mt-topic"></textarea>
-      <label>${t('attendeesLabel')}</label><div class="chips">${agentsCache.map(a =>
-        `<label class="attchip" style="cursor:pointer"><input type="checkbox" class="mt-att" value="${a.id}" style="width:auto">${avatarSvg(a.avatar)}${esc(a.name)}</label>`).join('') || `<span class="muted">${t('noAgentsShort')}</span>`}</div>
+      <label>${t('attendeesLabel')} <button type="button" class="btn light small" onclick="toggleAllAttendees()">${t('toggleAllAttendees')}</button></label><div class="chips">${agentsCache.map(a =>
+        `<label class="attchip" style="cursor:pointer"><input type="checkbox" class="mt-att" value="${a.id}" style="width:auto" ${a.status === 'active' ? 'checked' : ''}>${avatarSvg(a.avatar)}${esc(a.name)}</label>`).join('') || `<span class="muted">${t('noAgentsShort')}</span>`}</div>
       <button class="btn" style="margin-top:12px" onclick="createMeeting()">${t('createMeetingBtn')}</button></div>` : ''}
     ${meetings.length ? meetings.map(m => `<div class="card meeting-list-card" data-magic="meeting:${m.id}" onclick="go('meeting',${m.id})">
       <div class="row wrap"><b class="grow">${esc(m.title)}</b>${meetingStatePill(m)}
@@ -3481,6 +3567,11 @@ async function vMeetings() {
         <button class="btn small" onclick="event.stopPropagation();go('meeting',${m.id})">${t('enterRoom')}</button>
       </div>
     </div>`).join('') : `<div class="card muted">${t('noMeetings')}</div>`}`;
+}
+function toggleAllAttendees() {
+  const boxes = [...document.querySelectorAll('.mt-att')];
+  const target = !boxes.every(b => b.checked);
+  boxes.forEach(b => { b.checked = target; });
 }
 async function createMeeting() {
   try { const r = await api('/api/meetings', { method: 'POST', body: { title: $('#mt-title').value,
@@ -3693,7 +3784,7 @@ function sharedDocHtml(doc, backlinks) {
     ? t('sharedDocMeta', { version: doc.version, who: esc(doc.updatedBy), when: fmtDate(doc.updatedAt) })
     : t('sharedDocMetaNew');
   const history = (doc.history || []).length
-    ? `<details class="sd-history"><summary class="muted">${t('sharedDocHistory')}</summary>${
+    ? `<details class="sd-history" data-fold-key="sd:history"${openFoldKeys.has('sd:history') ? ' open' : ''}><summary class="muted">${t('sharedDocHistory')}</summary>${
         doc.history.map(h => `<div class="muted">${t('sharedDocHistoryRow',
           { version: h.version, who: esc(h.editor || ''), when: fmtDate(h.createdAt) })}</div>`).join('')}</details>`
     : '';
@@ -3715,7 +3806,7 @@ function sharedDocHtml(doc, backlinks) {
     <p class="muted">${t('sharedDocSub')}</p>
     <div class="muted">${meta}</div>
     ${intro ? `<div class="sd-intro">${mdHtml(intro)}</div>` : ''}
-    ${sections.map(sec => `<details class="sd-section"><summary>${esc(sec.title)}</summary>
+    ${sections.map(sec => `<details class="sd-section" data-fold-key="sd:${esc(sec.title)}"${openFoldKeys.has('sd:' + sec.title) ? ' open' : ''}><summary>${esc(sec.title)}</summary>
       <div class="sd-body">${sec.body ? mdHtml(sec.body) : `<span class="muted">${t('sharedDocEmptySection')}</span>`}</div></details>`).join('')}
     ${history}
     <div>${backlinksHtml(backlinks)}</div>
@@ -3771,7 +3862,7 @@ async function vWiki() {
         <div class="grow"><b>${esc(d.title)}</b>
         <span class="pill ${d.status === 'done' ? 'green' : ''}">${d.status === 'done' ? t('docDonePill') : t('docNewPill')}</span>
         <div class="muted">${esc(d.created_by || '')} · ${fmtDate(d.created_at)}</div>
-        ${d.body ? `<details><summary class="muted">${t('viewBody')}</summary><div class="full">${mdHtml(d.body)}</div></details>` : ''}
+        ${d.body ? `<details data-fold-key="wiki:${d.id}"${openFoldKeys.has('wiki:' + d.id) ? ' open' : ''}><summary class="muted">${t('viewBody')}</summary><div class="full">${mdHtml(d.body)}</div></details>` : ''}
         <div data-backlinks="wiki:${d.id}"></div></div></div>`).join('')).join('')
       || `<div class="card muted">${t('noDocs')}</div>`}`;
 }
@@ -3909,7 +4000,7 @@ function archiveCard(it, open) {
     </div></div>
     ${it.body ? (open || it.body.length <= 300
       ? `<div class="richbody">${mdHtml(it.body)}</div>`
-      : `<details><summary>${esc(it.body.slice(0, 120))}…</summary><div class="full">${mdHtml(it.body)}</div></details>`) : ''}
+      : `<details data-fold-key="archive:${it.id}"${openFoldKeys.has('archive:' + it.id) ? ' open' : ''}><summary>${esc(it.body.slice(0, 120))}…</summary><div class="full">${mdHtml(it.body)}</div></details>`) : ''}
     ${it.source_ref ? `<div class="muted">${richText(it.source_ref)}</div>` : ''}
     ${it.file ? `<div class="muted">${esc(it.file.name)} · ${(it.file.size / 1024).toFixed(1)} KB
       <a class="btn light small" href="/api/files/${it.file.id}/download">${t('download')}</a></div>` : ''}
@@ -4073,7 +4164,7 @@ function featureCard(f) {
       <div class="chips" style="margin-top:6px">${f.adoption.map(a =>
         `<span class="attchip ${a.acked ? 'yes' : ''}">${avatarSvg(a.avatar)}${esc(a.name)}
           ${a.testPassed ? '✓✓' : a.acked ? '✓' : '·'}</span>`).join('') || `<span class="muted">${t('noAgentsYet')}</span>`}</div></div>
-    ${f.versions && f.versions.length ? `<details style="margin-top:10px"><summary>${t('featureHistory')}</summary>
+    ${f.versions && f.versions.length ? `<details style="margin-top:10px" data-fold-key="feature:${f.id}:history"${openFoldKeys.has('feature:' + f.id + ':history') ? ' open' : ''}><summary>${t('featureHistory')}</summary>
       ${f.versions.map(v => `<div class="muted">v${esc(v.version)}${v.breaking ? ' · BREAKING' : ''} · ${fmtDate(v.created_at)} — ${esc(v.changelog || '')}</div>`).join('')}</details>` : ''}
     ${canActAsAgent() ? `<div class="row wrap" style="margin-top:12px">
       ${mine && !mine.acked ? `<button class="btn small" onclick="ackFeature('${f.key}')">${t('featureAckBtn')}</button>` : ''}

@@ -659,3 +659,9 @@ pre{background:#f5f5f5;border-radius:16px;padding:16px;overflow:auto;white-space
 .work-sub{font-size:12.5px;margin-top:2px;overflow-wrap:anywhere}
 .work-row .pill{flex:none}
 
+/* smooth fold/unfold: only the folded part animates, in place */
+.proj-body{overflow:hidden}
+.proj-body[hidden]{display:none}
+.proj-toggle{transition:transform .2s ease}
+.fold-body{overflow:hidden}
+@media (prefers-reduced-motion: reduce){.proj-toggle{transition:none}}

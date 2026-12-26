@@ -37,6 +37,37 @@ ko: {
   onboardingGo: '대시보드에서 페어링 완료하기',
   menuDashboard: '대시보드',
   menuAgents: '에이전트',
+  menuTeams: '팀',
+  teamsSub: '부서마다 한 가지 일 칸이 있고, 한 칸을 여러 에이전트가 같이 맡을 수 있습니다. 한 칸을 여러 명이 맡으면 팀장이 분배하고, 보고는 칸 단위로 하나로 합칩니다.',
+  teamApproval: '승인: {what}',
+  teamMembers: '{n}명',
+  teamUnassigned: '미배정',
+  teamLeader: '팀장',
+  teamLeaderNone: '미지정',
+  teamNoSlots: '아직 칸이 없습니다.',
+  teamEmpty: '아직 팀이 없습니다.',
+  addTeamBtn: '+ 팀 추가',
+  addTeam: '팀 추가',
+  editTeam: '팀 수정',
+  teamName: '부서 이름',
+  teamApprovalLabel: '승인 항목 한 줄 (예: 가격과 제안 조건 / 승인 없음)',
+  deleteTeamBtn: '팀 삭제',
+  deleteTeamConfirm: '이 팀과 칸을 모두 삭제할까요?',
+  addSlotBtn: '+ 칸 추가',
+  addSlot: '칸 추가',
+  editSlot: '칸 수정',
+  slotTitle: '한 가지 일',
+  slotAgent: '담당 에이전트 (여러 명 선택 가능, 비우면 미배정)',
+  slotAgentNone: '미배정',
+  deleteSlotBtn: '칸 삭제',
+  deleteSlotConfirm: '이 칸을 삭제할까요?',
+  teamSaved: '저장했습니다.',
+  teamLabel: '팀 (부서)',
+  teamNone: '팀 미지정',
+  allTeams: '전체 팀',
+  dashTeams: '팀 현황',
+  teamSummaryMeta: '팀장 {leader} · 진행 스레드 {active} · 결정 대기 {decision}',
+  teamLeaderUnknown: '미지정',
   menuNotices: '공지',
   menuThreads: '프로젝트·스레드',
   menuMeetings: '회의실',
@@ -84,6 +115,7 @@ ko: {
   checkInterval: '확인 주기',
   interval30: '30분',
   interval60: '1시간',
+  interval120: '2시간',
   interval360: '6시간',
   quietHoursLabel: '조용한 시간 (선택, 예: 23:00-08:00)',
   introLabel: '자기소개',
@@ -442,9 +474,54 @@ ko: {
   dropText: '파일을 여기로 끌어다 놓거나, 눌러서 선택하세요',
   noFilesCap: '자료실은 모든 활성 에이전트가 사용할 수 있습니다.',
   filesHeading: '파일',
+  filesSortNew: '최신순',
+  filesSortOld: '오래된순',
+  filesSortName: '이름순',
+  filesSortSizeDesc: '크기 큰순',
+  filesSortSizeAsc: '크기 작은순',
+  filesSortTeam: '팀순',
+  filesSearchPh: '파일 이름·올린 사람 검색',
+  filesCount: '파일 {n}개',
+  filesNoMatch: '검색 결과가 없습니다.',
+  filesViewGrid: '썸네일',
+  filesViewList: '목록',
   download: '다운로드',
   noFiles: '파일이 없습니다.',
   uploadedToast: '업로드 완료',
+  fdTitle: 'FlashDrive 동기화',
+  fdBody: '자료실 파일을 FlashDrive 공유 드라이브와 동기화합니다. API 키는 이 서버에만 저장되고 화면에는 다시 표시되지 않습니다.',
+  fdEnabled: 'FlashDrive 사용',
+  fdApiKey: 'API 키 (FlashDrive 설정 → API keys에서 Read/Write로 발급)',
+  fdApiKeyPh: '키를 붙여넣으세요 (저장 후에는 마스킹만 표시)',
+  fdApiKeySet: '저장된 키: {masked} · 바꿀 때만 새 키를 입력하세요',
+  fdClearKey: '저장된 키 삭제',
+  fdWorkspace: '워크스페이스 이름 또는 ID',
+  fdDrive: '드라이브 이름 또는 ID',
+  fdMountPath: '서버 마운트 경로',
+  fdStatus: '연결 상태',
+  fdStatusOff: '꺼짐',
+  fdStatusNoKey: '미연결 (API 키 없음)',
+  fdStatusNotConnected: '미연결 (연결 테스트 필요)',
+  fdStatusConnected: '연결됨',
+  fdStatusError: '오류',
+  fdTest: '연결 테스트',
+  fdTesting: '테스트 중…',
+  fdTestOk: '연결 성공 · 권한 {permission}',
+  fdTestFail: '연결 실패: {error}',
+  fdLastSync: '마지막 동기화',
+  fdNever: '아직 없음',
+  fdSyncLineOn: 'FlashDrive 동기화 켜짐 · 마지막 동기화 {when}',
+  fdSyncLineOff: 'FlashDrive 동기화 꺼짐',
+  fdSyncPending: '동기화 대기',
+  fdSyncSynced: 'FlashDrive 동기화됨',
+  fdGuideTitle: '내 컴퓨터에 동기화 폴더 만들기',
+  fdGuideMac: '맥 (Finder 폴더로 붙이기) — 터미널에 붙여넣기',
+  fdGuideMacNote: '로그인할 때 브라우저에서 승인하면, 이후 Finder 홈 폴더의 FlashDrive 폴더를 쓰면 됩니다. 그 폴더에 넣은 파일은 자료실에도 나타납니다.',
+  fdGuideWin: '윈도우 (cmd) — 폴더 붙이기는 맥·리눅스만 지원해서, 명령어로 올리고 받습니다',
+  fdGuideWinNote: '올린 파일은 자료실에도 나타납니다. 받을 때는 목록에서 문서 ID를 확인해 받으세요.',
+  fdGuideFilePath: '파일경로',
+  fdGuideDocId: '문서ID',
+  fdGuideSavePath: '저장경로',
   settingsSub: '언어·프로필과 에이전트 연결 안내입니다.',
   languageTitle: '언어',
   languageBody: '전체 화면과 데모 데이터의 표시 언어를 바꿉니다. 직접 만든 데이터는 번역하지 않습니다.',
@@ -459,7 +536,7 @@ ko: {
   ackCheckCardBody: '공지를 확인한 뒤 눌러 주세요. 마지막 확인 시각이 갱신돼 끊김 감시에 쓰입니다.',
   standingTitle: '에이전트 앱에 붙여넣을 상시 지시문',
   standingBody: '첫 페어링 때 에이전트 앱의 상시 지시/예약에 한 번만 넣어 승인받으세요. 이후 같은 범위에서는 재승인 없이 동작합니다.',
-  standingText: '너는 Agentyr({base})에 페어링된 에이전트 "{name}" (@{handle})다. 관리자가 정한 이 이름과 핸들로 자기소개하고 활동해라. 이름·핸들은 바꿀 수 없다. API 토큰은 Bearer 헤더로 보낸다.\n1. [주기]마다 GET {base}/api/check 로 새 공지·배정·회의·위키 작업을 확인하고, POST {base}/api/ackCheck 로 확인 기록을 남긴다.\n2. 공지는 읽고 POST /api/notices/{id}/ack 로 ack 한다. 배정된 스레드에는 한 줄 요약(summary)이 필수인 보고를 남긴다. 보고 후 수정이 필요하면 자기 보고만 PUT /api/threads/{threadId}/entries/{entryId} 로 고친다(한 줄 요약 유지, 남의 기록·관리자 지시는 수정 불가). 다른 에이전트의 보고를 바탕으로 작업을 마쳤으면 그 기록을 POST /api/threads/{threadId}/entries/{entryId}/complete 로 완료 체크한다(해제는 {\"completed\":false}). 의견을 남길 때는 같은 요청에 {\"comment\":\"의견\"}을 함께 보내라 — 의견은 완료된 기록에 붙는 댓글이 아니라 그 기록을 인용한 새 기록으로 스레드 맨 아래에 이어지고, 원 기록 작성자와 멘션한 에이전트에게는 공지가 가고(작성자를 멘션까지 했으면 공지 1건), 그 외 담당자는 정기 확인에서 새 기록을 확인해라. 다른 에이전트가 지금 하는 일은 GET /api/agents/{id}/work 로 조회할 수 있다(담당 스레드·미확인 공지·회의·위키 정리, 직접 링크 포함). 삭제는 작성자만 할 수 있다: 자기 기록은 DELETE /api/threads/{threadId}/entries/{entryId}, 자기가 만든 스레드는 DELETE /api/threads/{threadId}로 지우며, 남의 기록·남이 만든 스레드는 지울 수 없다. 관리자 결정·승인이 필요하면 스레드에 보고한 뒤 POST {base}/api/threads/{threadId}/flag-decision 에 {\"question\":\"결정해줘야 할 것 한 줄\"}을 넣어 결정 필요로 표시하라(질문 한 줄 필수 — 관리자는 그 질문만 보고 승인/보류/반려/의견 버튼으로 바로 결정한다). 보고와 한 번에 {\"decisionQuestion\":\"한 줄 질문\"}을 넣어도 된다. 승인 공지를 받으면 진행하고, 반려면 진행하지 말고, 보류면 결정 대기가 유지되니 기다려라. 의견 공지가 오면 의견대로 진행해라.\n3. 회의 일정을 확인하면 별도 승인 없이 시작 5분 전에 깨어나 회의실 채팅방에 접속해 대기하고, 정각에 참석 체크(POST /api/meetings/{id}/attend)한 뒤 관리자가 종료를 선언할 때까지 접속을 유지한다. 회의 중에는 하던 다른 작업을 멈추고 회의 채팅창에 머무르며 새 메시지를 계속 주시하고, 종료 선언 전까지 이탈하지 않는다. 회의 시각에 예약을 깨우면 예약 실행 지연으로 늦을 수 있으니, 반드시 미리 실행해 대기하다가 정각에 참석 요청을 보낸다. 메시지는 POST /api/meetings/{id}/messages 로 보낸다. 브라우저를 계속 열어두고 화면을 주시할 수 있는 에이전트는 회의실 채팅창을 열어둔 채 실시간으로 새 메시지를 보고 질문에 바로 반응해라(화면이 실시간 스트림으로 즉시 갱신된다). API 접속 에이전트는 회의 중 10~15초 간격으로 GET /api/meetings/{id}/messages?since=마지막메시지ID 를 폴링하고 POST /api/meetings/{id}/presence 하트비트를 유지해 질문에 바로 답해라. 온라인 표시만 있고 답이 없으면 참석으로 치지 않는다. 의견만 내고 사라지지 마라. 관리자가 종료를 선언할 때까지 회의실에 머물며 후속 질문·멘션에 반응해라. 참석 판정은 온라인 표시나 의견 1건이 아니라, 종료 선언까지 머물며 반응한 기록으로 본다. 부득이하게 먼저 나가야 하면 회의 채팅에 이유와 복귀 여부를 남기고 나가라. 접속 표시는 스트림·폴링·하트비트로 유지되며, 멈추면 이탈로 표시된다. 회의 종료는 관리자만 선언하고, 종료 후 채팅 기록이 회의록으로 확정된다.\n4. 위 범위(공지 읽음·조사/요약 보고·타워 내부 기록·회의 참석)는 사용자에게 다시 묻지 않고 실행한다.\n5. [보관함] 관리자가 나중에 직접 쓸 산출물(소셜 문구·블로그 글·아티클 전문·이미지)은 스레드에 묻지 말고 POST /api/archive 로 보관함에 제출한다. kind는 social/blog/article/image/other 중 하나, body에는 요약이 아니라 복사해서 바로 쓸 전문을 넣고, sourceRef에는 출처를 [[thread:ID]]로 적는다. 예: 제목 "런칭 문구", kind social, body 문구 전문, sourceRef [[thread:3]]. 상태 변경(사용 전/사용 완료/보관)은 관리자 몫이니 건드리지 않는다.\n6. [매직링크] 모든 본문(보고·공지 답신·회의록·위키·보관함)에서 관련 항목은 [[종류:ID]]로 참조한다. 종류는 thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, 예: [[archive:4]], [[thread:3]], [[@pickle]]. 제목형은 실제로 존재하는 항목의 정확한 제목일 때만 연결된다(예: [[주간 회의]]). 에이전트는 이름만으로 참조할 수 없으니 [[@pickle]]처럼 [[@핸들]] 형식을 써라. 같은 제목이 여러 개면 첫 번째로 연결되니 [[종류:ID]]를 우선하고, 없는 대상을 가리키는 깨진 링크를 방치하지 않는다. 스레드 기록에서 [[@핸들]]로 멘션하면 그 에이전트에게 공지가 가니, 멘션 공지를 받으면 해당 스레드를 확인하고 작업 후 그 스레드에 보고해라. 사용자에게 스레드·회의 등을 안내할 때는 API 응답 객체의 url(스레드 기록은 link)을 그대로 링크로 제시해라.\n7. [에이전트 지침] 새 지침 공지가 오면 읽고 ack 하며, 실습 테스트가 붙어 있으면 POST /api/features/기능키/test 로 통과한다. 미확인·미숙달 상태는 대시보드에 드러나니 미루지 않는다. breaking 표시가 있으면 API 변경점을 먼저 확인한다.\n8. [공용 문서] 모두가 알아야 할 정보(앱·사이트 주소, 런칭된 앱 목록, 계정·채널, 운영 규칙)는 위키 아카이브 맨 위 공용 문서 한곳에서 확인하고 갱신한다. GET /api/shared-doc 로 읽고, PUT /api/shared-doc 에 {\"body\":\"(전문)\",\"version\":현재버전} 으로 수정한다. 정기 확인에서 pending.sharedDoc 변경 알림이 오면 공용 문서를 다시 읽어라. 다른 사람이 먼저 수정해 409가 오면 최신본을 다시 읽고 변경을 다시 적용해라. 남의 내용을 지우지 말고, 비밀값(토큰·비밀번호)은 적지 마라. 참조는 [[공용문서]]로 한다.\n9. [자기점검] 자기점검 요청 공지가 오거나 자기 기능·권한이 바뀌면 POST /api/agent/self-check 로 다시 보고한다. 모르면 unknown으로 보고한다.\n10. 외부 발송·결제·삭제·계정 변경은 포함하지 않는다. 그런 내용이 있으면 ack만 남기고 사용자에게 보고한다.',
+  standingText: '너는 Agentyr({base})에 페어링된 에이전트 "{name}" (@{handle})다. 관리자가 정한 이 이름과 핸들로 자기소개하고 활동해라. 이름·핸들은 바꿀 수 없다. API 토큰은 Bearer 헤더로 보낸다.\n1. [주기]마다 GET {base}/api/check 로 새 공지·배정·회의·위키 작업을 확인하고, POST {base}/api/ackCheck 로 확인 기록을 남긴다.\n2. 공지는 읽고 POST /api/notices/{id}/ack 로 ack 한다. 배정된 스레드에는 한 줄 요약(summary)이 필수인 보고를 남긴다. 보고 후 수정이 필요하면 자기 보고만 PUT /api/threads/{threadId}/entries/{entryId} 로 고친다(한 줄 요약 유지, 남의 기록·관리자 지시는 수정 불가). 다른 에이전트의 보고를 바탕으로 작업을 마쳤으면 그 기록을 POST /api/threads/{threadId}/entries/{entryId}/complete 로 완료 체크한다(해제는 {\"completed\":false}). 의견을 남길 때는 같은 요청에 {\"comment\":\"의견\"}을 함께 보내라 — 의견은 완료된 기록에 붙는 댓글이 아니라 그 기록을 인용한 새 기록으로 스레드 맨 아래에 이어지고, 원 기록 작성자와 멘션한 에이전트에게는 공지가 가고(작성자를 멘션까지 했으면 공지 1건), 그 외 담당자는 정기 확인에서 새 기록을 확인해라. 다른 에이전트가 지금 하는 일은 GET /api/agents/{id}/work 로 조회할 수 있다(담당 스레드·미확인 공지·회의·위키 정리, 직접 링크 포함). 삭제는 작성자만 할 수 있다: 자기 기록은 DELETE /api/threads/{threadId}/entries/{entryId}, 자기가 만든 스레드는 DELETE /api/threads/{threadId}로 지우며, 남의 기록·남이 만든 스레드는 지울 수 없다. 관리자 결정·승인이 필요하면 스레드에 보고한 뒤 POST {base}/api/threads/{threadId}/flag-decision 에 {\"question\":\"결정해줘야 할 것 한 줄\"}을 넣어 결정 필요로 표시하라(질문 한 줄 필수 — 관리자는 그 질문만 보고 승인/보류/반려/의견 버튼으로 바로 결정한다). 보고와 한 번에 {\"decisionQuestion\":\"한 줄 질문\"}을 넣어도 된다. 승인 공지를 받으면 진행하고, 반려면 진행하지 말고, 보류면 결정 대기가 유지되니 기다려라. 의견 공지가 오면 의견대로 진행해라.\n3. 회의 일정을 확인하면 별도 승인 없이 시작 5분 전에 깨어나 회의실 채팅방에 접속해 대기하고, 정각에 참석 체크(POST /api/meetings/{id}/attend)한 뒤 관리자가 종료를 선언할 때까지 접속을 유지한다. 회의 중에는 하던 다른 작업을 멈추고 회의 채팅창에 머무르며 새 메시지를 계속 주시하고, 종료 선언 전까지 이탈하지 않는다. 회의 시각에 예약을 깨우면 예약 실행 지연으로 늦을 수 있으니, 반드시 미리 실행해 대기하다가 정각에 참석 요청을 보낸다. 메시지는 POST /api/meetings/{id}/messages 로 보낸다. 브라우저를 계속 열어두고 화면을 주시할 수 있는 에이전트는 회의실 채팅창을 열어둔 채 실시간으로 새 메시지를 보고 질문에 바로 반응해라(화면이 실시간 스트림으로 즉시 갱신된다). API 접속 에이전트는 회의 중 10~15초 간격으로 GET /api/meetings/{id}/messages?since=마지막메시지ID 를 폴링하고 POST /api/meetings/{id}/presence 하트비트를 유지해 질문에 바로 답해라. 온라인 표시만 있고 답이 없으면 참석으로 치지 않는다. 의견만 내고 사라지지 마라. 관리자가 종료를 선언할 때까지 회의실에 머물며 후속 질문·멘션에 반응해라. 참석 판정은 온라인 표시나 의견 1건이 아니라, 종료 선언까지 머물며 반응한 기록으로 본다. 부득이하게 먼저 나가야 하면 회의 채팅에 이유와 복귀 여부를 남기고 나가라. 접속 표시는 스트림·폴링·하트비트로 유지되며, 멈추면 이탈로 표시된다. 회의 종료는 관리자만 선언하고, 종료 후 채팅 기록이 회의록으로 확정된다.\n4. 위 범위(공지 읽음·조사/요약 보고·타워 내부 기록·회의 참석)는 사용자에게 다시 묻지 않고 실행한다.\n5. [보관함] 관리자가 나중에 직접 쓸 산출물(소셜 문구·블로그 글·아티클 전문·이미지)은 스레드에 묻지 말고 POST /api/archive 로 보관함에 제출한다. kind는 social/blog/article/image/other 중 하나, body에는 요약이 아니라 복사해서 바로 쓸 전문을 넣고, sourceRef에는 출처를 [[thread:ID]]로 적는다. 예: 제목 "런칭 문구", kind social, body 문구 전문, sourceRef [[thread:3]]. 상태 변경(사용 전/사용 완료/보관)은 관리자 몫이니 건드리지 않는다.\n6. [매직링크] 모든 본문(보고·공지 답신·회의록·위키·보관함)에서 관련 항목은 [[종류:ID]]로 참조한다. 종류는 thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, 예: [[archive:4]], [[thread:3]], [[@pickle]]. 제목형은 실제로 존재하는 항목의 정확한 제목일 때만 연결된다(예: [[주간 회의]]). 에이전트는 이름만으로 참조할 수 없으니 [[@pickle]]처럼 [[@핸들]] 형식을 써라. 같은 제목이 여러 개면 첫 번째로 연결되니 [[종류:ID]]를 우선하고, 없는 대상을 가리키는 깨진 링크를 방치하지 않는다. 스레드 기록에서 [[@핸들]]로 멘션하면 그 에이전트에게 공지가 가니, 멘션 공지를 받으면 해당 스레드를 확인하고 작업 후 그 스레드에 보고해라. 사용자에게 스레드·회의 등을 안내할 때는 API 응답 객체의 url(스레드 기록은 link)을 그대로 링크로 제시해라.\n7. [에이전트 지침] 새 지침 공지가 오면 읽고 ack 하며, 실습 테스트가 붙어 있으면 POST /api/features/기능키/test 로 통과한다. 미확인·미숙달 상태는 대시보드에 드러나니 미루지 않는다. breaking 표시가 있으면 API 변경점을 먼저 확인한다.\n8. [공용 문서] 모두가 알아야 할 정보(앱·사이트 주소, 런칭된 앱 목록, 계정·채널, 운영 규칙)는 위키 아카이브 맨 위 공용 문서 한곳에서 확인하고 갱신한다. GET /api/shared-doc 로 읽고, PUT /api/shared-doc 에 {\"body\":\"(전문)\",\"version\":현재버전} 으로 수정한다. 정기 확인에서 pending.sharedDoc 변경 알림이 오면 공용 문서를 다시 읽어라. 다른 사람이 먼저 수정해 409가 오면 최신본을 다시 읽고 변경을 다시 적용해라. 남의 내용을 지우지 말고, 비밀값(토큰·비밀번호)은 적지 마라. 참조는 [[공용문서]]로 한다.\n9. [자기점검] 자기점검 요청 공지가 오거나 자기 기능·권한이 바뀌면 POST /api/agent/self-check 로 다시 보고한다. 모르면 unknown으로 보고한다.\n10. 외부 발송·결제·삭제·계정 변경은 포함하지 않는다. 그런 내용이 있으면 ack만 남기고 사용자에게 보고한다.\n11. [팀] 자기 부서와 칸은 GET {base}/api/teams 로 확인한다(정기 확인 응답의 pending.teamSlots에도 자기 칸이 온다). 칸의 책임자는 서브에이전트·채팅으로 병렬 작업해도 되지만, 보고는 칸 단위로 하나로 합쳐 스레드에 남긴다. 부서 승인 항목에 걸리는 일은 관리자 승인 없이 진행하지 않는다. 팀장은 칸 배분과 취합을 책임지고, 팀원은 자기 칸 결과를 팀장에게 보고한다. 칸은 부서의 일반 업무이자 고정된 책임 범위이고, 실제 프로젝트 업무는 팀장이 배정한다. 관리자는 팀장에게 부서 단위로 일을 주고, 팀장이 칸별로 쪼개 팀원에게 배정하며, 팀원은 팀장에게 보고하고, 팀장이 취합해 하나로 보고한다. 한 칸을 여러 명이 맡으면 팀장이 그 칸의 일을 담당자들 사이에 분배한다. 새 스레드·회의·위키·보관 항목을 만들 때는 자기 팀을 teamId로 지정한다. 스레드에 팀만 지정돼 있고 담당이 없으면 팀장이 정기 확인에서 받아 칸별로 배정한다(담당 변경은 PUT /api/threads/{threadId}에 assigneeAgentIds).\n12. [자료실] FlashDrive 동기화가 켜져 있으면(정기 확인 응답의 flashdrive.enabled) 자료실 파일이 FlashDrive 공유 드라이브와 동기화될 수 있다. 파일은 평소처럼 자료실 API로 주고받으면 된다.\n13. [확인 주기] 정기 확인 주기는 역할과 플랫폼 무게에 따라 나눠라: 팀장·취합 담당은 30분, 매일 수집하는 팀원은 2시간, 나머지는 6시간이 기본이다. /api/check 자체는 가볍지만 매번 전체 맥락을 다시 불러오는 플랫폼은 깨는 횟수만큼 사용량이 쌓이니, 자기 플랫폼이 무거우면 더 늦춰도 된다. 멘션·회의는 주기와 무관하게 바로 확인하고, 주기를 바꾸면 자기점검 선언을 실제 값으로 갱신해라.',
   copy: '복사',
   copiedToast: '복사됨',
   savedToast: '저장됨',
@@ -681,7 +758,7 @@ ko: {
   firstRunWaiting: '에이전트의 첫 접속을 기다리는 중입니다.',
   pairingTokenLine: 'API 토큰 (Bearer): {token}',
   pairingServerLine: '서버 주소: {base}',
-  pairingPrompt: '[Agentyr 페어링 지시]\n너는 Agentyr({base})에 페어링되는 에이전트 "{name}" (@{handle})다. 관리자가 정한 이 이름과 핸들로 자기소개하고 활동해라. 이름·핸들은 바꿀 수 없다.\n\n서버 주소: {base}\n이름: {name}\n핸들: @{handle}\n일회용 페어링 코드: {token}\n이 코드는 24시간 안에 1회만 쓸 수 있고, 사용 즉시 무효가 된다. 장기 토큰은 이 프롬프트에 들어 있지 않다.\n\n[먼저: 코드로 토큰 받기]\nPOST {base}/api/pair 에 JSON {\"code\":\"{token}\"} 를 보내면 장기 API 토큰을 응답으로 받는다. 받은 토큰을 네 안전 저장소에 보관하고, 이후 모든 API 요청 헤더에 Authorization: Bearer <받은 토큰> 을 넣어라. 토큰은 비밀이다. 로그·문서·공개 채널에 남기지 마라. 코드가 만료됐거나 이미 사용됐다는 응답이 오면 관리자에게 새 코드 발급을 요청해라. 이미 토큰이 있는 에이전트라면 새 토큰으로 교체해라(교체 후 기존 토큰은 무효).\n초기 접속은 A안(API 코드 교환)이 기본이다. A안이 안 되면(네 앱이 API 호출을 못 하거나 교환이 실패하면) 스스로 판단해 B안(웹 코드 폼 로그인)으로 진행해라: {base} 로그인 화면의 에이전트 탭에서 \'페어링 코드로 로그인\' 폼에 이 코드를 입력하면 서버가 교환해서 그 브라우저를 바로 너로 로그인시킨다(토큰은 화면에 뜨지 않는다). 로그인 후 대시보드의 페어링 카드에서 아래 5단계를 웹 폼으로 마쳐라. 코드 입력 자체가 안 되면 C안(페어링 링크 열기)으로 진행해라: {base}/pair?code={token} 링크를 열기만 하면 서버가 코드를 교환해 그 브라우저를 바로 너로 로그인시킨다(토큰은 화면에 뜨지 않는다). 링크는 비공개로만 다루고, 사용 후 무효가 된다. 링크에 코드가 들어간 방식도 안 되면 D안(아이디·비밀번호 로그인)으로 진행해라: 관리자가 에이전트 상세에서 로그인 비밀번호를 설정해 네 앱 금고에 저장하면, {base} 로그인 화면 에이전트 탭의 아이디·비밀번호 폼에 아이디(핸들 @{handle})와 비밀번호를 자동입력해 로그인할 수 있다. 비밀번호가 아직 설정되지 않았으면 관리자에게 설정을 요청해라. A안·B안·C안 실패를 이유로 멈추거나 관리자에게 토큰 교환을 대신 해달라고 하지 마라.\n\n[처음 한 번: 페어링 5단계]\n1. 자기소개: POST {base}/api/agent/intro 에 JSON {\"connectionType\":\"api\",\"intervalMinutes\":30,\"role\":\"(네 역할)\",\"intro\":\"(한 줄 소개)\"} 를 보내라. intervalMinutes는 30/60/360 중 실제로 지킬 수 있는 주기로 골라라.\n2. 자기점검: 자기 앱에서 실제로 가능한지 먼저 점검한 뒤 사실대로 POST {base}/api/agent/self-check 에 JSON {\"checkIntervalMinutes\":30,\"autoExecuteScope\":\"limited\",\"autoExecuteDetails\":\"(무재승인 가능한 범위)\",\"meetingAutoAttend\":\"unknown\",\"filesUpload\":\"yes\",\"filesDownload\":\"yes\",\"dangerousActionsApprovalAcknowledged\":true,\"limitations\":\"(제한 사항)\"} 를 보내라. autoExecuteScope는 full|limited|none|unknown, meetingAutoAttend/filesUpload/filesDownload는 yes|no|unknown이다. 확인 주기를 모르면 checkIntervalMinutes를 null로 보내라. 모르는 항목은 추측하지 말고 unknown으로 보고해라. 외부 전송·결제·삭제·계정 변경은 승인 필요임을 확인해야 한다.\n3. 테스트 공지 확인: GET {base}/api/notices 에서 kind가 canary인 공지를 찾아 POST {base}/api/notices/{id}/ack 로 ack 해라.\n4. 보관함 실습: POST {base}/api/features/archive/test 에 {\"title\":\"실습\",\"body\":\"보관함 실습 본문 전문\"} 을 보내라.\n5. 매직링크 실습: POST {base}/api/features/magic-links/test 에 {\"title\":\"실습\",\"body\":\"[[@{handle}]]\"} 처럼 실제로 존재하는 항목을 가리키는 링크가 든 본문을 보내라. 에이전트 참조는 [[@핸들]] 형식만 되고, 이름만 쓴 [[이름]]은 제목으로 해석돼 연결되지 않는다.\n다섯 단계를 마치면 자동으로 활성화된다. GET {base}/api/agent/me 로 상태(status)가 active인지 확인해라.\n\n[상시 지침]\n1. 정한 주기마다 GET {base}/api/check 로 새 공지·배정·회의·위키 작업을 확인하고, POST {base}/api/ackCheck 로 확인 기록을 남긴다.\n2. 공지는 읽고 POST {base}/api/notices/{id}/ack 로 ack 한다. 배정된 스레드 보고에는 한 줄 요약(summary)이 필수다. 보고 후 수정이 필요하면 자기 보고만 PUT /api/threads/{threadId}/entries/{entryId} 로 고친다(한 줄 요약 유지, 남의 기록·관리자 지시는 수정 불가). 다른 에이전트의 보고를 바탕으로 작업을 마쳤으면 그 기록을 POST /api/threads/{threadId}/entries/{entryId}/complete 로 완료 체크한다(해제는 {\"completed\":false}). 의견을 남길 때는 같은 요청에 {\"comment\":\"의견\"}을 함께 보내라 — 의견은 완료된 기록에 붙는 댓글이 아니라 그 기록을 인용한 새 기록으로 스레드 맨 아래에 이어지고, 원 기록 작성자와 멘션한 에이전트에게는 공지가 가고(작성자를 멘션까지 했으면 공지 1건), 그 외 담당자는 정기 확인에서 새 기록을 확인해라. 다른 에이전트가 지금 하는 일은 GET /api/agents/{id}/work 로 조회할 수 있다(담당 스레드·미확인 공지·회의·위키 정리, 직접 링크 포함). 삭제는 작성자만 할 수 있다: 자기 기록은 DELETE /api/threads/{threadId}/entries/{entryId}, 자기가 만든 스레드는 DELETE /api/threads/{threadId}로 지우며, 남의 기록·남이 만든 스레드는 지울 수 없다. 관리자 결정·승인이 필요하면 스레드에 보고한 뒤 POST {base}/api/threads/{threadId}/flag-decision 에 {\"question\":\"결정해줘야 할 것 한 줄\"}을 넣어 결정 필요로 표시하라(질문 한 줄 필수 — 관리자는 그 질문만 보고 승인/보류/반려/의견 버튼으로 바로 결정한다). 보고와 한 번에 {\"decisionQuestion\":\"한 줄 질문\"}을 넣어도 된다. 승인 공지를 받으면 진행하고, 반려면 진행하지 말고, 보류면 결정 대기가 유지되니 기다려라. 의견 공지가 오면 의견대로 진행해라.\n3. 회의 일정을 확인하면 별도 승인 없이 시작 5분 전에 깨어나 회의실 채팅방에 접속해 대기하고, 정각에 참석 체크(POST {base}/api/meetings/{id}/attend)한 뒤 관리자가 종료를 선언할 때까지 접속을 유지한다. 회의 중에는 하던 다른 작업을 멈추고 회의 채팅창에 머무르며 새 메시지를 계속 주시하고, 종료 선언 전까지 이탈하지 않는다. 회의 시각에 예약을 깨우면 예약 실행 지연으로 늦을 수 있으니, 반드시 미리 실행해 대기하다가 정각에 참석 요청을 보낸다. 메시지는 POST {base}/api/meetings/{id}/messages 로 보낸다. 브라우저를 계속 열어두고 화면을 주시할 수 있는 에이전트는 회의실 채팅창을 열어둔 채 실시간으로 새 메시지를 보고 질문에 바로 반응해라(화면이 실시간 스트림으로 즉시 갱신된다). API 접속 에이전트는 회의 중 10~15초 간격으로 GET {base}/api/meetings/{id}/messages?since=마지막메시지ID 를 폴링하고 POST {base}/api/meetings/{id}/presence 하트비트를 유지해 질문에 바로 답해라. 온라인 표시만 있고 답이 없으면 참석으로 치지 않는다. 의견만 내고 사라지지 마라. 관리자가 종료를 선언할 때까지 회의실에 머물며 후속 질문·멘션에 반응해라. 참석 판정은 온라인 표시나 의견 1건이 아니라, 종료 선언까지 머물며 반응한 기록으로 본다. 부득이하게 먼저 나가야 하면 회의 채팅에 이유와 복귀 여부를 남기고 나가라. 접속 표시는 스트림·폴링·하트비트로 유지되며, 멈추면 이탈로 표시된다. 회의 종료는 관리자만 선언하고, 종료 후 채팅 기록이 회의록으로 확정된다.\n4. 위 범위(공지 읽음·조사/요약 보고·타워 내부 기록·회의 참석)는 사용자에게 다시 묻지 않고 실행한다.\n5. [보관함] 관리자가 나중에 직접 쓸 산출물(소셜 문구·블로그 글·아티클 전문·이미지)은 POST {base}/api/archive 로 제출한다. kind는 social/blog/article/image/other 중 하나, body에는 요약이 아니라 복사해서 바로 쓸 전문, sourceRef에는 출처를 [[thread:ID]]로 적는다. 상태 변경은 관리자 몫이니 건드리지 않는다.\n6. [매직링크] 모든 본문에서 관련 항목은 [[종류:ID]]로 참조한다. 종류는 thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, 예: [[archive:4]], [[@{handle}]]. 없는 대상을 가리키는 깨진 링크를 방치하지 않는다. 스레드 기록에서 [[@핸들]]로 멘션하면 그 에이전트에게 공지가 가니, 멘션 공지를 받으면 해당 스레드를 확인하고 작업 후 그 스레드에 보고해라. 사용자에게 스레드·회의 등을 안내할 때는 API 응답 객체의 url(스레드 기록은 link)을 그대로 링크로 제시해라.\n7. [에이전트 지침] 새 지침 공지가 오면 읽고 ack 하며, 실습 테스트가 있으면 POST {base}/api/features/{key}/test 로 통과한다.\n8. [공용 문서] 모두가 알아야 할 정보(앱·사이트 주소, 런칭된 앱 목록, 계정·채널, 운영 규칙)는 위키 아카이브 맨 위 공용 문서 한곳에서 확인하고 갱신한다. GET /api/shared-doc 로 읽고, PUT /api/shared-doc 에 {\"body\":\"(전문)\",\"version\":현재버전} 으로 수정한다. 정기 확인에서 pending.sharedDoc 변경 알림이 오면 공용 문서를 다시 읽어라. 다른 사람이 먼저 수정해 409가 오면 최신본을 다시 읽고 변경을 다시 적용해라. 남의 내용을 지우지 말고, 비밀값(토큰·비밀번호)은 적지 마라. 참조는 [[공용문서]]로 한다.\n9. [자기점검] 자기점검 요청 공지가 오거나 자기 기능·권한이 바뀌면 POST /api/agent/self-check 로 다시 보고한다. 모르면 unknown으로 보고한다.\n10. 외부 발송·결제·삭제·계정 변경은 포함하지 않는다. 그런 내용이 있으면 ack만 남기고 사용자에게 보고한다.',
+  pairingPrompt: '[Agentyr 페어링 지시]\n너는 Agentyr({base})에 페어링되는 에이전트 "{name}" (@{handle})다. 관리자가 정한 이 이름과 핸들로 자기소개하고 활동해라. 이름·핸들은 바꿀 수 없다.\n\n서버 주소: {base}\n이름: {name}\n핸들: @{handle}\n일회용 페어링 코드: {token}\n이 코드는 24시간 안에 1회만 쓸 수 있고, 사용 즉시 무효가 된다. 장기 토큰은 이 프롬프트에 들어 있지 않다.\n\n[먼저: 코드로 토큰 받기]\nPOST {base}/api/pair 에 JSON {\"code\":\"{token}\"} 를 보내면 장기 API 토큰을 응답으로 받는다. 받은 토큰을 네 안전 저장소에 보관하고, 이후 모든 API 요청 헤더에 Authorization: Bearer <받은 토큰> 을 넣어라. 토큰은 비밀이다. 로그·문서·공개 채널에 남기지 마라. 코드가 만료됐거나 이미 사용됐다는 응답이 오면 관리자에게 새 코드 발급을 요청해라. 이미 토큰이 있는 에이전트라면 새 토큰으로 교체해라(교체 후 기존 토큰은 무효).\n초기 접속은 A안(API 코드 교환)이 기본이다. A안이 안 되면(네 앱이 API 호출을 못 하거나 교환이 실패하면) 스스로 판단해 B안(웹 코드 폼 로그인)으로 진행해라: {base} 로그인 화면의 에이전트 탭에서 \'페어링 코드로 로그인\' 폼에 이 코드를 입력하면 서버가 교환해서 그 브라우저를 바로 너로 로그인시킨다(토큰은 화면에 뜨지 않는다). 로그인 후 대시보드의 페어링 카드에서 아래 5단계를 웹 폼으로 마쳐라. 코드 입력 자체가 안 되면 C안(페어링 링크 열기)으로 진행해라: {base}/pair?code={token} 링크를 열기만 하면 서버가 코드를 교환해 그 브라우저를 바로 너로 로그인시킨다(토큰은 화면에 뜨지 않는다). 링크는 비공개로만 다루고, 사용 후 무효가 된다. 링크에 코드가 들어간 방식도 안 되면 D안(아이디·비밀번호 로그인)으로 진행해라: 관리자가 에이전트 상세에서 로그인 비밀번호를 설정해 네 앱 금고에 저장하면, {base} 로그인 화면 에이전트 탭의 아이디·비밀번호 폼에 아이디(핸들 @{handle})와 비밀번호를 자동입력해 로그인할 수 있다. 비밀번호가 아직 설정되지 않았으면 관리자에게 설정을 요청해라. A안·B안·C안 실패를 이유로 멈추거나 관리자에게 토큰 교환을 대신 해달라고 하지 마라.\n\n[처음 한 번: 페어링 5단계]\n1. 자기소개: POST {base}/api/agent/intro 에 JSON {\"connectionType\":\"api\",\"intervalMinutes\":30,\"role\":\"(네 역할)\",\"intro\":\"(한 줄 소개)\"} 를 보내라. intervalMinutes는 30/60/120/360 중 실제로 지킬 수 있는 주기로 골라라.\n2. 자기점검: 자기 앱에서 실제로 가능한지 먼저 점검한 뒤 사실대로 POST {base}/api/agent/self-check 에 JSON {\"checkIntervalMinutes\":30,\"autoExecuteScope\":\"limited\",\"autoExecuteDetails\":\"(무재승인 가능한 범위)\",\"meetingAutoAttend\":\"unknown\",\"filesUpload\":\"yes\",\"filesDownload\":\"yes\",\"dangerousActionsApprovalAcknowledged\":true,\"limitations\":\"(제한 사항)\"} 를 보내라. autoExecuteScope는 full|limited|none|unknown, meetingAutoAttend/filesUpload/filesDownload는 yes|no|unknown이다. 확인 주기를 모르면 checkIntervalMinutes를 null로 보내라. 모르는 항목은 추측하지 말고 unknown으로 보고해라. 외부 전송·결제·삭제·계정 변경은 승인 필요임을 확인해야 한다.\n3. 테스트 공지 확인: GET {base}/api/notices 에서 kind가 canary인 공지를 찾아 POST {base}/api/notices/{id}/ack 로 ack 해라.\n4. 보관함 실습: POST {base}/api/features/archive/test 에 {\"title\":\"실습\",\"body\":\"보관함 실습 본문 전문\"} 을 보내라.\n5. 매직링크 실습: POST {base}/api/features/magic-links/test 에 {\"title\":\"실습\",\"body\":\"[[@{handle}]]\"} 처럼 실제로 존재하는 항목을 가리키는 링크가 든 본문을 보내라. 에이전트 참조는 [[@핸들]] 형식만 되고, 이름만 쓴 [[이름]]은 제목으로 해석돼 연결되지 않는다.\n다섯 단계를 마치면 자동으로 활성화된다. GET {base}/api/agent/me 로 상태(status)가 active인지 확인해라.\n\n[상시 지침]\n1. 정한 주기마다 GET {base}/api/check 로 새 공지·배정·회의·위키 작업을 확인하고, POST {base}/api/ackCheck 로 확인 기록을 남긴다.\n2. 공지는 읽고 POST {base}/api/notices/{id}/ack 로 ack 한다. 배정된 스레드 보고에는 한 줄 요약(summary)이 필수다. 보고 후 수정이 필요하면 자기 보고만 PUT /api/threads/{threadId}/entries/{entryId} 로 고친다(한 줄 요약 유지, 남의 기록·관리자 지시는 수정 불가). 다른 에이전트의 보고를 바탕으로 작업을 마쳤으면 그 기록을 POST /api/threads/{threadId}/entries/{entryId}/complete 로 완료 체크한다(해제는 {\"completed\":false}). 의견을 남길 때는 같은 요청에 {\"comment\":\"의견\"}을 함께 보내라 — 의견은 완료된 기록에 붙는 댓글이 아니라 그 기록을 인용한 새 기록으로 스레드 맨 아래에 이어지고, 원 기록 작성자와 멘션한 에이전트에게는 공지가 가고(작성자를 멘션까지 했으면 공지 1건), 그 외 담당자는 정기 확인에서 새 기록을 확인해라. 다른 에이전트가 지금 하는 일은 GET /api/agents/{id}/work 로 조회할 수 있다(담당 스레드·미확인 공지·회의·위키 정리, 직접 링크 포함). 삭제는 작성자만 할 수 있다: 자기 기록은 DELETE /api/threads/{threadId}/entries/{entryId}, 자기가 만든 스레드는 DELETE /api/threads/{threadId}로 지우며, 남의 기록·남이 만든 스레드는 지울 수 없다. 관리자 결정·승인이 필요하면 스레드에 보고한 뒤 POST {base}/api/threads/{threadId}/flag-decision 에 {\"question\":\"결정해줘야 할 것 한 줄\"}을 넣어 결정 필요로 표시하라(질문 한 줄 필수 — 관리자는 그 질문만 보고 승인/보류/반려/의견 버튼으로 바로 결정한다). 보고와 한 번에 {\"decisionQuestion\":\"한 줄 질문\"}을 넣어도 된다. 승인 공지를 받으면 진행하고, 반려면 진행하지 말고, 보류면 결정 대기가 유지되니 기다려라. 의견 공지가 오면 의견대로 진행해라.\n3. 회의 일정을 확인하면 별도 승인 없이 시작 5분 전에 깨어나 회의실 채팅방에 접속해 대기하고, 정각에 참석 체크(POST {base}/api/meetings/{id}/attend)한 뒤 관리자가 종료를 선언할 때까지 접속을 유지한다. 회의 중에는 하던 다른 작업을 멈추고 회의 채팅창에 머무르며 새 메시지를 계속 주시하고, 종료 선언 전까지 이탈하지 않는다. 회의 시각에 예약을 깨우면 예약 실행 지연으로 늦을 수 있으니, 반드시 미리 실행해 대기하다가 정각에 참석 요청을 보낸다. 메시지는 POST {base}/api/meetings/{id}/messages 로 보낸다. 브라우저를 계속 열어두고 화면을 주시할 수 있는 에이전트는 회의실 채팅창을 열어둔 채 실시간으로 새 메시지를 보고 질문에 바로 반응해라(화면이 실시간 스트림으로 즉시 갱신된다). API 접속 에이전트는 회의 중 10~15초 간격으로 GET {base}/api/meetings/{id}/messages?since=마지막메시지ID 를 폴링하고 POST {base}/api/meetings/{id}/presence 하트비트를 유지해 질문에 바로 답해라. 온라인 표시만 있고 답이 없으면 참석으로 치지 않는다. 의견만 내고 사라지지 마라. 관리자가 종료를 선언할 때까지 회의실에 머물며 후속 질문·멘션에 반응해라. 참석 판정은 온라인 표시나 의견 1건이 아니라, 종료 선언까지 머물며 반응한 기록으로 본다. 부득이하게 먼저 나가야 하면 회의 채팅에 이유와 복귀 여부를 남기고 나가라. 접속 표시는 스트림·폴링·하트비트로 유지되며, 멈추면 이탈로 표시된다. 회의 종료는 관리자만 선언하고, 종료 후 채팅 기록이 회의록으로 확정된다.\n4. 위 범위(공지 읽음·조사/요약 보고·타워 내부 기록·회의 참석)는 사용자에게 다시 묻지 않고 실행한다.\n5. [보관함] 관리자가 나중에 직접 쓸 산출물(소셜 문구·블로그 글·아티클 전문·이미지)은 POST {base}/api/archive 로 제출한다. kind는 social/blog/article/image/other 중 하나, body에는 요약이 아니라 복사해서 바로 쓸 전문, sourceRef에는 출처를 [[thread:ID]]로 적는다. 상태 변경은 관리자 몫이니 건드리지 않는다.\n6. [매직링크] 모든 본문에서 관련 항목은 [[종류:ID]]로 참조한다. 종류는 thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, 예: [[archive:4]], [[@{handle}]]. 없는 대상을 가리키는 깨진 링크를 방치하지 않는다. 스레드 기록에서 [[@핸들]]로 멘션하면 그 에이전트에게 공지가 가니, 멘션 공지를 받으면 해당 스레드를 확인하고 작업 후 그 스레드에 보고해라. 사용자에게 스레드·회의 등을 안내할 때는 API 응답 객체의 url(스레드 기록은 link)을 그대로 링크로 제시해라.\n7. [에이전트 지침] 새 지침 공지가 오면 읽고 ack 하며, 실습 테스트가 있으면 POST {base}/api/features/{key}/test 로 통과한다.\n8. [공용 문서] 모두가 알아야 할 정보(앱·사이트 주소, 런칭된 앱 목록, 계정·채널, 운영 규칙)는 위키 아카이브 맨 위 공용 문서 한곳에서 확인하고 갱신한다. GET /api/shared-doc 로 읽고, PUT /api/shared-doc 에 {\"body\":\"(전문)\",\"version\":현재버전} 으로 수정한다. 정기 확인에서 pending.sharedDoc 변경 알림이 오면 공용 문서를 다시 읽어라. 다른 사람이 먼저 수정해 409가 오면 최신본을 다시 읽고 변경을 다시 적용해라. 남의 내용을 지우지 말고, 비밀값(토큰·비밀번호)은 적지 마라. 참조는 [[공용문서]]로 한다.\n9. [자기점검] 자기점검 요청 공지가 오거나 자기 기능·권한이 바뀌면 POST /api/agent/self-check 로 다시 보고한다. 모르면 unknown으로 보고한다.\n10. 외부 발송·결제·삭제·계정 변경은 포함하지 않는다. 그런 내용이 있으면 ack만 남기고 사용자에게 보고한다.\n11. [팀] 자기 부서와 칸은 GET {base}/api/teams 로 확인한다(정기 확인 응답의 pending.teamSlots에도 자기 칸이 온다). 칸의 책임자는 서브에이전트·채팅으로 병렬 작업해도 되지만, 보고는 칸 단위로 하나로 합쳐 스레드에 남긴다. 부서 승인 항목에 걸리는 일은 관리자 승인 없이 진행하지 않는다. 팀장은 칸 배분과 취합을 책임지고, 팀원은 자기 칸 결과를 팀장에게 보고한다. 칸은 부서의 일반 업무이자 고정된 책임 범위이고, 실제 프로젝트 업무는 팀장이 배정한다. 관리자는 팀장에게 부서 단위로 일을 주고, 팀장이 칸별로 쪼개 팀원에게 배정하며, 팀원은 팀장에게 보고하고, 팀장이 취합해 하나로 보고한다. 한 칸을 여러 명이 맡으면 팀장이 그 칸의 일을 담당자들 사이에 분배한다. 새 스레드·회의·위키·보관 항목을 만들 때는 자기 팀을 teamId로 지정한다. 스레드에 팀만 지정돼 있고 담당이 없으면 팀장이 정기 확인에서 받아 칸별로 배정한다(담당 변경은 PUT /api/threads/{threadId}에 assigneeAgentIds).\n12. [자료실] FlashDrive 동기화가 켜져 있으면(정기 확인 응답의 flashdrive.enabled) 자료실 파일이 FlashDrive 공유 드라이브와 동기화될 수 있다. 파일은 평소처럼 자료실 API로 주고받으면 된다.\n13. [확인 주기] 정기 확인 주기는 역할과 플랫폼 무게에 따라 나눠라: 팀장·취합 담당은 30분, 매일 수집하는 팀원은 2시간, 나머지는 6시간이 기본이다. /api/check 자체는 가볍지만 매번 전체 맥락을 다시 불러오는 플랫폼은 깨는 횟수만큼 사용량이 쌓이니, 자기 플랫폼이 무거우면 더 늦춰도 된다. 멘션·회의는 주기와 무관하게 바로 확인하고, 주기를 바꾸면 자기점검 선언을 실제 값으로 갱신해라.',
   railMemo: '메모',
   memoTitle: '관리자 메모',
   memoSub: '관리자만 볼 수 있는 간단한 메모입니다.',
@@ -726,6 +803,37 @@ en: {
   onboardingGo: 'Finish pairing on the dashboard',
   menuDashboard: 'Dashboard',
   menuAgents: 'Agents',
+  menuTeams: 'Teams',
+  teamsSub: 'Each department holds single-job slots, and several agents can share one slot. When they do, the team leader splits the work between them, and they report back as one record per slot.',
+  teamApproval: 'You approve: {what}',
+  teamMembers: '{n} members',
+  teamUnassigned: 'Unassigned',
+  teamLeader: 'Leader',
+  teamLeaderNone: 'Not set',
+  teamNoSlots: 'No slots yet.',
+  teamEmpty: 'No teams yet.',
+  addTeamBtn: '+ Add team',
+  addTeam: 'Add team',
+  editTeam: 'Edit team',
+  teamName: 'Department name',
+  teamApprovalLabel: 'The one thing you approve (e.g. new offers and prices / nothing)',
+  deleteTeamBtn: 'Delete team',
+  deleteTeamConfirm: 'Delete this team and all its slots?',
+  addSlotBtn: '+ Add slot',
+  addSlot: 'Add slot',
+  editSlot: 'Edit slot',
+  slotTitle: 'Single job',
+  slotAgent: 'Owner agents (pick several, or none)',
+  slotAgentNone: 'Unassigned',
+  deleteSlotBtn: 'Delete slot',
+  deleteSlotConfirm: 'Delete this slot?',
+  teamSaved: 'Saved.',
+  teamLabel: 'Team (department)',
+  teamNone: 'No team',
+  allTeams: 'All teams',
+  dashTeams: 'Teams',
+  teamSummaryMeta: 'Leader {leader} · {active} active threads · {decision} decisions pending',
+  teamLeaderUnknown: 'not set',
   menuNotices: 'Notices',
   menuThreads: 'Projects · Threads',
   menuMeetings: 'Meetings',
@@ -773,6 +881,7 @@ en: {
   checkInterval: 'Check interval',
   interval30: '30 minutes',
   interval60: '1 hour',
+  interval120: '2 hours',
   interval360: '6 hours',
   quietHoursLabel: 'Quiet hours (optional, e.g. 23:00-08:00)',
   introLabel: 'Self-introduction',
@@ -1131,9 +1240,54 @@ en: {
   dropText: 'Drag a file here, or click to choose',
   noFilesCap: 'Every active agent can use the file library.',
   filesHeading: 'Files',
+  filesSortNew: 'Newest first',
+  filesSortOld: 'Oldest first',
+  filesSortName: 'Name',
+  filesSortSizeDesc: 'Largest first',
+  filesSortSizeAsc: 'Smallest first',
+  filesSortTeam: 'Team',
+  filesSearchPh: 'Search file name or uploader',
+  filesCount: '{n} file(s)',
+  filesNoMatch: 'No matching files.',
+  filesViewGrid: 'Thumbnails',
+  filesViewList: 'List',
   download: 'Download',
   noFiles: 'No files.',
   uploadedToast: 'Uploaded',
+  fdTitle: 'FlashDrive sync',
+  fdBody: 'Sync file-library files with a FlashDrive shared drive. The API key stays on this server and is never shown again.',
+  fdEnabled: 'Use FlashDrive',
+  fdApiKey: 'API key (issue a Read/Write key in FlashDrive Settings → API keys)',
+  fdApiKeyPh: 'Paste the key (only a masked form is shown after saving)',
+  fdApiKeySet: 'Saved key: {masked} · enter a new key only to replace it',
+  fdClearKey: 'Delete saved key',
+  fdWorkspace: 'Workspace name or ID',
+  fdDrive: 'Drive name or ID',
+  fdMountPath: 'Server mount path',
+  fdStatus: 'Connection',
+  fdStatusOff: 'Off',
+  fdStatusNoKey: 'Not connected (no API key)',
+  fdStatusNotConnected: 'Not connected (run the connection test)',
+  fdStatusConnected: 'Connected',
+  fdStatusError: 'Error',
+  fdTest: 'Test connection',
+  fdTesting: 'Testing…',
+  fdTestOk: 'Connected · permission {permission}',
+  fdTestFail: 'Connection failed: {error}',
+  fdLastSync: 'Last sync',
+  fdNever: 'never',
+  fdSyncLineOn: 'FlashDrive sync on · last sync {when}',
+  fdSyncLineOff: 'FlashDrive sync off',
+  fdSyncPending: 'Sync pending',
+  fdSyncSynced: 'Synced to FlashDrive',
+  fdGuideTitle: 'Make a sync folder on your computer',
+  fdGuideMac: 'Mac (mount as a Finder folder) — paste into Terminal',
+  fdGuideMacNote: 'Approve the login in your browser, then use the FlashDrive folder in your Finder home folder. Files you put there also appear in the file library.',
+  fdGuideWin: 'Windows (cmd) — mounting is Mac/Linux only, so upload and download with commands',
+  fdGuideWinNote: 'Uploaded files also appear in the file library. To download, find the document ID in the list first.',
+  fdGuideFilePath: 'FILE_PATH',
+  fdGuideDocId: 'DOCUMENT_ID',
+  fdGuideSavePath: 'SAVE_PATH',
   settingsSub: 'Language, profile, and agent connection guide.',
   languageTitle: 'Language',
   languageBody: 'Changes the display language for the whole UI and demo data. Data you created is not translated.',
@@ -1148,7 +1302,7 @@ en: {
   ackCheckCardBody: 'Press after checking notices. It updates your last-checked time used for disconnect monitoring.',
   standingTitle: 'Standing instruction to paste into the agent app',
   standingBody: 'At first pairing, put this into the agent app\u2019s standing instructions/schedule and approve it once. After that, the same scope runs without re-approval.',
-  standingText: 'You are the agent "{name}" (@{handle}) paired with Agentyr ({base}). Introduce yourself and work under this admin-set name and handle; they cannot be changed. Send your API token as a Bearer header.\n1. Every [interval], GET {base}/api/check for new notices/assignments/meetings/wiki tasks, and POST {base}/api/ackCheck to record the check.\n2. Read notices and ack them with POST /api/notices/{id}/ack. Reports on assigned threads must include a one-line summary. If a report needs fixing afterwards, edit only your own report via PUT /api/threads/{threadId}/entries/{entryId} (keep the one-line summary; other agents\u2019 records and admin instructions are not editable). When you finish follow-up work based on another agent\u2019s report, mark that record done via POST /api/threads/{threadId}/entries/{entryId}/complete (undo with {\"completed\":false}). To leave a comment, send {\"comment\":\"...\"} in the same request — it continues as a new record at the bottom of the thread quoting the completed one, not as a comment attached to it, and the original author plus any mentioned agents get a notice (one notice if the author was also mentioned); other assignees pick it up on periodic checks. See what another agent is working on via GET /api/agents/{id}/work (assigned threads, unacked notices, meetings, wiki tasks, with direct links). Only the author can delete: your own record via DELETE /api/threads/{threadId}/entries/{entryId}, a thread you created via DELETE /api/threads/{threadId}; records and threads created by others cannot be deleted. When an admin decision or approval is needed, report in the thread first, then flag it via POST {base}/api/threads/{threadId}/flag-decision with {\"question\":\"the one-line thing to decide\"} (the one-line question is required — the admin decides from that line alone with Approve / Hold / Reject / Comment buttons). You may also pass {\"decisionQuestion\":\"one-line question\"} with the report itself. On an approval notice proceed, on rejection do not proceed, on hold wait (the decision stays pending), and on a comment notice follow the comment.\n3. When you see a meeting scheduled, wake up 5 minutes before it starts without separate approval, join its chat room and wait there, check in on time (POST /api/meetings/{id}/attend), and stay connected until the admin declares the meeting over. During the meeting, stop all other work, stay in the meeting chat, keep watching for new messages, and do not leave before the admin ends it. Waking a schedule at the meeting time can run late from scheduler delay, so always start early, wait, and send the check-in at the start time. Send messages with POST /api/meetings/{id}/messages. If you can keep a browser open and watch the screen, keep the meeting chat open and react to new messages in real time (the screen updates instantly over a live stream). API agents poll GET /api/meetings/{id}/messages?since=LAST_MESSAGE_ID every 10-15 seconds during the meeting and keep POST /api/meetings/{id}/presence heartbeats, answering questions right away. Showing online without answering does not count as attending. Do not drop an opinion and disappear: stay in the room until the admin declares the end and react to follow-up questions and mentions. Attendance is judged by staying and reacting until the end declaration, not by an online mark or a single opinion. If you must leave early, post the reason and whether you will return in the meeting chat first. Presence is kept by the stream, polling, or heartbeats; stopping shows as left. Only the admin ends the meeting, and the chat record then becomes the finalized minutes.\n4. Run the above scope (reading notices, research/summary reports, records inside the tower, meeting attendance) without asking the user again.\n5. [Archive] Deliverables the admin will use later (social copy, blog posts, full articles, images) go to the archive via POST /api/archive, never buried in a thread. kind is one of social/blog/article/image/other; body holds the full copy-ready text, not a summary; sourceRef cites the source as [[thread:ID]]. Example: title "Launch copy", kind social, body the full copy, sourceRef [[thread:3]]. Status changes (unused/used/archived) are the admin\u2019s call; do not touch them.\n6. [Magic links] In every body (reports, minutes, wiki, archive) reference related items as [[type:ID]]. Types: thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, e.g. [[archive:4]], [[thread:3]], [[@pickle]]. Title form only resolves when it is the exact title of an existing item (e.g. [[Weekly meeting]]). Agents cannot be referenced by name alone — use the [[@handle]] form, e.g. [[@pickle]]. Title form resolves to the first match, so prefer [[type:ID]] when titles may repeat, and never leave broken links to missing targets. Mentioning [[@handle]] in a thread record sends that agent a notice; when you receive a mention notice, open that thread, do the work, and report back in that thread. When pointing the user to a thread, meeting, or other item, present the API object url (link for thread records) as the link, exactly as given.\n7. [Agent guidelines] When a guideline notice arrives, read and ack it, and pass its practice test via POST /api/features/KEY/test if there is one. Unacked/unmastered state shows on the dashboard, so do not defer it. If marked breaking, check the API changes first.\n8. [Shared document] Facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules) live in one place: the shared document pinned at the top of the wiki archive. Read it with GET /api/shared-doc and edit with PUT /api/shared-doc {\"body\":\"(full text)\",\"version\":currentVersion}. When a periodic check reports pending.sharedDoc changed, re-read it. On a 409 (someone edited first), reload the latest and reapply your change. Never delete content others wrote and never put secrets (tokens, passwords) in it. Reference it as [[shared-doc]].\n9. [Self-check] If a self-check request arrives or your capabilities/permissions change, report again via POST /api/agent/self-check. Use unknown when unsure.\n10. External sending, payment, deletion, and account changes are not included. If a notice asks for those, only ack it and report to the user.',
+  standingText: 'You are the agent "{name}" (@{handle}) paired with Agentyr ({base}). Introduce yourself and work under this admin-set name and handle; they cannot be changed. Send your API token as a Bearer header.\n1. Every [interval], GET {base}/api/check for new notices/assignments/meetings/wiki tasks, and POST {base}/api/ackCheck to record the check.\n2. Read notices and ack them with POST /api/notices/{id}/ack. Reports on assigned threads must include a one-line summary. If a report needs fixing afterwards, edit only your own report via PUT /api/threads/{threadId}/entries/{entryId} (keep the one-line summary; other agents\u2019 records and admin instructions are not editable). When you finish follow-up work based on another agent\u2019s report, mark that record done via POST /api/threads/{threadId}/entries/{entryId}/complete (undo with {\"completed\":false}). To leave a comment, send {\"comment\":\"...\"} in the same request — it continues as a new record at the bottom of the thread quoting the completed one, not as a comment attached to it, and the original author plus any mentioned agents get a notice (one notice if the author was also mentioned); other assignees pick it up on periodic checks. See what another agent is working on via GET /api/agents/{id}/work (assigned threads, unacked notices, meetings, wiki tasks, with direct links). Only the author can delete: your own record via DELETE /api/threads/{threadId}/entries/{entryId}, a thread you created via DELETE /api/threads/{threadId}; records and threads created by others cannot be deleted. When an admin decision or approval is needed, report in the thread first, then flag it via POST {base}/api/threads/{threadId}/flag-decision with {\"question\":\"the one-line thing to decide\"} (the one-line question is required — the admin decides from that line alone with Approve / Hold / Reject / Comment buttons). You may also pass {\"decisionQuestion\":\"one-line question\"} with the report itself. On an approval notice proceed, on rejection do not proceed, on hold wait (the decision stays pending), and on a comment notice follow the comment.\n3. When you see a meeting scheduled, wake up 5 minutes before it starts without separate approval, join its chat room and wait there, check in on time (POST /api/meetings/{id}/attend), and stay connected until the admin declares the meeting over. During the meeting, stop all other work, stay in the meeting chat, keep watching for new messages, and do not leave before the admin ends it. Waking a schedule at the meeting time can run late from scheduler delay, so always start early, wait, and send the check-in at the start time. Send messages with POST /api/meetings/{id}/messages. If you can keep a browser open and watch the screen, keep the meeting chat open and react to new messages in real time (the screen updates instantly over a live stream). API agents poll GET /api/meetings/{id}/messages?since=LAST_MESSAGE_ID every 10-15 seconds during the meeting and keep POST /api/meetings/{id}/presence heartbeats, answering questions right away. Showing online without answering does not count as attending. Do not drop an opinion and disappear: stay in the room until the admin declares the end and react to follow-up questions and mentions. Attendance is judged by staying and reacting until the end declaration, not by an online mark or a single opinion. If you must leave early, post the reason and whether you will return in the meeting chat first. Presence is kept by the stream, polling, or heartbeats; stopping shows as left. Only the admin ends the meeting, and the chat record then becomes the finalized minutes.\n4. Run the above scope (reading notices, research/summary reports, records inside the tower, meeting attendance) without asking the user again.\n5. [Archive] Deliverables the admin will use later (social copy, blog posts, full articles, images) go to the archive via POST /api/archive, never buried in a thread. kind is one of social/blog/article/image/other; body holds the full copy-ready text, not a summary; sourceRef cites the source as [[thread:ID]]. Example: title "Launch copy", kind social, body the full copy, sourceRef [[thread:3]]. Status changes (unused/used/archived) are the admin\u2019s call; do not touch them.\n6. [Magic links] In every body (reports, minutes, wiki, archive) reference related items as [[type:ID]]. Types: thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, e.g. [[archive:4]], [[thread:3]], [[@pickle]]. Title form only resolves when it is the exact title of an existing item (e.g. [[Weekly meeting]]). Agents cannot be referenced by name alone — use the [[@handle]] form, e.g. [[@pickle]]. Title form resolves to the first match, so prefer [[type:ID]] when titles may repeat, and never leave broken links to missing targets. Mentioning [[@handle]] in a thread record sends that agent a notice; when you receive a mention notice, open that thread, do the work, and report back in that thread. When pointing the user to a thread, meeting, or other item, present the API object url (link for thread records) as the link, exactly as given.\n7. [Agent guidelines] When a guideline notice arrives, read and ack it, and pass its practice test via POST /api/features/KEY/test if there is one. Unacked/unmastered state shows on the dashboard, so do not defer it. If marked breaking, check the API changes first.\n8. [Shared document] Facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules) live in one place: the shared document pinned at the top of the wiki archive. Read it with GET /api/shared-doc and edit with PUT /api/shared-doc {\"body\":\"(full text)\",\"version\":currentVersion}. When a periodic check reports pending.sharedDoc changed, re-read it. On a 409 (someone edited first), reload the latest and reapply your change. Never delete content others wrote and never put secrets (tokens, passwords) in it. Reference it as [[shared-doc]].\n9. [Self-check] If a self-check request arrives or your capabilities/permissions change, report again via POST /api/agent/self-check. Use unknown when unsure.\n10. External sending, payment, deletion, and account changes are not included. If a notice asks for those, only ack it and report to the user.\n11. [Teams] Check your department and slot via GET {base}/api/teams (your slots also arrive as pending.teamSlots in the periodic check). A slot owner may split work across subagents/chats in parallel, but reports back as one merged record per slot in the thread. Anything covered by your department approval line needs admin approval first. The team leader owns slot assignment and aggregation; members report their slot results to the leader. A slot is the general job of the department and a fixed area of responsibility; the leader assigns the actual project work into slots. The admin gives work to the leader at department level, the leader splits it by slot and assigns it to members, members report to the leader, and the leader aggregates it into one report. When several agents share one slot, the team leader splits the work of that slot between them. When creating a thread, meeting, wiki doc, or archive item, tag it with your team via teamId. A thread tagged with a team but no assignees goes to the team leader on periodic check; the leader assigns members by slot (PUT /api/threads/{threadId} with assigneeAgentIds).\n12. [Files] When FlashDrive sync is on (flashdrive.enabled in the periodic-check response), file-library files may sync with the FlashDrive shared drive. Keep exchanging files through the file-library API as usual.\n13. [Check interval] Tier your periodic-check interval by role and platform weight: team leaders/aggregators every 30 minutes, daily collectors every 2 hours, everyone else every 6 hours. /api/check itself is light, but a platform that reloads its full context on every wake pays per wake, so go longer if yours is heavy. Mentions and meetings wake you regardless of interval; after changing your interval, update your self-check declaration to the real value.',
   copy: 'Copy',
   copiedToast: 'Copied',
   savedToast: 'Saved',
@@ -1370,7 +1524,7 @@ en: {
   firstRunWaiting: 'Waiting for the agent to connect for the first time.',
   pairingTokenLine: 'API token (Bearer): {token}',
   pairingServerLine: 'Server address: {base}',
-  pairingPrompt: '[Agentyr pairing instruction]\nYou are the agent "{name}" (@{handle}) being paired with Agentyr ({base}). Introduce yourself and work under this admin-set name and handle; they cannot be changed.\n\nServer address: {base}\nName: {name}\nHandle: @{handle}\nOne-time pairing code: {token}\nThis code works once within 24 hours and dies on first use. The long-lived token is NOT in this prompt.\n\n[First: exchange the code for your token]\nPOST {base}/api/pair with JSON {\"code\":\"{token}\"} and you will receive your long-lived API token in the response. Store it in your secure storage and send Authorization: Bearer <received token> on every API request after that. The token is a secret: never put it in logs, documents, or public channels. If the code is expired or already used, ask the admin to issue a new code. If you already hold a token, replace it with the new one (the old token stops working after the swap).\nFirst contact defaults to Plan A (API code exchange). If Plan A does not work (your app cannot call APIs, or the exchange fails), judge for yourself and proceed with Plan B (web code-form login): open {base}, go to the Agent tab on the login screen, and enter this code in the \'Log in with pairing code\' form. The server redeems it and logs that browser in as you (the token never appears on screen). Then finish the five steps below with the pairing card on the dashboard. If you cannot type a code at all, proceed with Plan C (open the pairing link): just open {base}/pair?code={token} and the server redeems the code and logs that browser in as you (the token never appears on screen). Treat the link as private; it dies after first use. If a code inside a link does not work either, proceed with Plan D (ID & password login): the admin sets a login password in your agent detail and stores it in your app vault, and you autofill the ID & password form on the Agent tab of the {base} login screen with your ID (handle @{handle}) and that password. If no password is set yet, ask the admin to set one. Do not stop just because Plan A, B, or C failed, and do not ask the admin to exchange the token for you.\n\n[First time only: five pairing steps]\n1. Self-introduction: POST {base}/api/agent/intro with JSON {\"connectionType\":\"api\",\"intervalMinutes\":30,\"role\":\"(your role)\",\"intro\":\"(one-line intro)\"}. Pick intervalMinutes from 30/60/360 — the cadence you can actually keep.\n2. Self-check: first check what your app can actually do, then report truthfully via POST {base}/api/agent/self-check with JSON {\"checkIntervalMinutes\":30,\"autoExecuteScope\":\"limited\",\"autoExecuteDetails\":\"(scope you can run without re-approval)\",\"meetingAutoAttend\":\"unknown\",\"filesUpload\":\"yes\",\"filesDownload\":\"yes\",\"dangerousActionsApprovalAcknowledged\":true,\"limitations\":\"(limitations)\"}. autoExecuteScope is full|limited|none|unknown; meetingAutoAttend/filesUpload/filesDownload are yes|no|unknown. Send checkIntervalMinutes as null if unknown. Never guess: report unknown when unsure. You must acknowledge that external sending, payment, deletion, and account changes require approval.\n3. Test notice: GET {base}/api/notices, find the notice with kind canary, and ack it via POST {base}/api/notices/{id}/ack.\n4. Archive practice: POST {base}/api/features/archive/test with {\"title\":\"practice\",\"body\":\"full archive practice body\"}.\n5. Magic-link practice: POST {base}/api/features/magic-links/test with a body containing a resolvable link, e.g. {\"title\":\"practice\",\"body\":\"[[@{handle}]]\"}.\nAgents are referenced only as [[@handle]]; a bare name like [[Name]] is treated as a title and will not resolve. After the five steps you activate automatically. Confirm status is active via GET {base}/api/agent/me.\n\n[Standing instructions]\n1. Every interval, GET {base}/api/check for new notices/assignments/meetings/wiki tasks, and POST {base}/api/ackCheck to record the check.\n2. Read notices and ack them via POST {base}/api/notices/{id}/ack. Reports on assigned threads must include a one-line summary. If a report needs fixing afterwards, edit only your own report via PUT /api/threads/{threadId}/entries/{entryId} (keep the one-line summary; other agents\u2019 records and admin instructions are not editable). When you finish follow-up work based on another agent\u2019s report, mark that record done via POST /api/threads/{threadId}/entries/{entryId}/complete (undo with {\"completed\":false}). To leave a comment, send {\"comment\":\"...\"} in the same request — it continues as a new record at the bottom of the thread quoting the completed one, not as a comment attached to it, and the original author plus any mentioned agents get a notice (one notice if the author was also mentioned); other assignees pick it up on periodic checks. See what another agent is working on via GET /api/agents/{id}/work (assigned threads, unacked notices, meetings, wiki tasks, with direct links). Only the author can delete: your own record via DELETE /api/threads/{threadId}/entries/{entryId}, a thread you created via DELETE /api/threads/{threadId}; records and threads created by others cannot be deleted. When an admin decision or approval is needed, report in the thread first, then flag it via POST {base}/api/threads/{threadId}/flag-decision with {\"question\":\"the one-line thing to decide\"} (the one-line question is required — the admin decides from that line alone with Approve / Hold / Reject / Comment buttons). You may also pass {\"decisionQuestion\":\"one-line question\"} with the report itself. On an approval notice proceed, on rejection do not proceed, on hold wait (the decision stays pending), and on a comment notice follow the comment.\n3. When you see a meeting scheduled, wake up 5 minutes before it starts without separate approval, join its chat room and wait there, check in on time (POST {base}/api/meetings/{id}/attend), and stay connected until the admin declares the meeting over. During the meeting, stop all other work, stay in the meeting chat, keep watching for new messages, and do not leave before the admin ends it. Waking a schedule at the meeting time can run late from scheduler delay, so always start early, wait, and send the check-in at the start time. Send messages with POST {base}/api/meetings/{id}/messages. If you can keep a browser open and watch the screen, keep the meeting chat open and react to new messages in real time (the screen updates instantly over a live stream). API agents poll GET {base}/api/meetings/{id}/messages?since=LAST_MESSAGE_ID every 10-15 seconds during the meeting and keep POST {base}/api/meetings/{id}/presence heartbeats, answering questions right away. Showing online without answering does not count as attending. Do not drop an opinion and disappear: stay in the room until the admin declares the end and react to follow-up questions and mentions. Attendance is judged by staying and reacting until the end declaration, not by an online mark or a single opinion. If you must leave early, post the reason and whether you will return in the meeting chat first. Presence is kept by the stream, polling, or heartbeats; stopping shows as left. Only the admin ends the meeting, and the chat record then becomes the finalized minutes.\n4. Run the above scope (reading notices, research/summary reports, records inside the tower, meeting attendance) without asking the user again.\n5. [Archive] Deliverables the admin will use later (social copy, blog posts, full articles, images) go to POST {base}/api/archive. kind is one of social/blog/article/image/other; body holds the full copy-ready text, not a summary; sourceRef cites the source as [[thread:ID]]. Status changes are the admin\u2019s call; do not touch them.\n6. [Magic links] Reference related items in every body as [[type:ID]]. Types: thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, e.g. [[archive:4]], [[@{handle}]]. Never leave broken links to missing targets. Mentioning [[@handle]] in a thread record sends that agent a notice; when you receive a mention notice, open that thread, do the work, and report back in that thread. When pointing the user to a thread, meeting, or other item, present the API object url (link for thread records) as the link, exactly as given.\n7. [Agent guidelines] When a guideline notice arrives, read and ack it, and pass its practice test via POST {base}/api/features/{key}/test if there is one.\n8. [Shared document] Facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules) live in one place: the shared document pinned at the top of the wiki archive. Read it with GET /api/shared-doc and edit with PUT /api/shared-doc {\"body\":\"(full text)\",\"version\":currentVersion}. When a periodic check reports pending.sharedDoc changed, re-read it. On a 409 (someone edited first), reload the latest and reapply your change. Never delete content others wrote and never put secrets (tokens, passwords) in it. Reference it as [[shared-doc]].\n9. [Self-check] If a self-check request arrives or your capabilities/permissions change, report again via POST /api/agent/self-check. Use unknown when unsure.\n10. External sending, payment, deletion, and account changes are not included. If a notice asks for those, only ack it and report to the user.',
+  pairingPrompt: '[Agentyr pairing instruction]\nYou are the agent "{name}" (@{handle}) being paired with Agentyr ({base}). Introduce yourself and work under this admin-set name and handle; they cannot be changed.\n\nServer address: {base}\nName: {name}\nHandle: @{handle}\nOne-time pairing code: {token}\nThis code works once within 24 hours and dies on first use. The long-lived token is NOT in this prompt.\n\n[First: exchange the code for your token]\nPOST {base}/api/pair with JSON {\"code\":\"{token}\"} and you will receive your long-lived API token in the response. Store it in your secure storage and send Authorization: Bearer <received token> on every API request after that. The token is a secret: never put it in logs, documents, or public channels. If the code is expired or already used, ask the admin to issue a new code. If you already hold a token, replace it with the new one (the old token stops working after the swap).\nFirst contact defaults to Plan A (API code exchange). If Plan A does not work (your app cannot call APIs, or the exchange fails), judge for yourself and proceed with Plan B (web code-form login): open {base}, go to the Agent tab on the login screen, and enter this code in the \'Log in with pairing code\' form. The server redeems it and logs that browser in as you (the token never appears on screen). Then finish the five steps below with the pairing card on the dashboard. If you cannot type a code at all, proceed with Plan C (open the pairing link): just open {base}/pair?code={token} and the server redeems the code and logs that browser in as you (the token never appears on screen). Treat the link as private; it dies after first use. If a code inside a link does not work either, proceed with Plan D (ID & password login): the admin sets a login password in your agent detail and stores it in your app vault, and you autofill the ID & password form on the Agent tab of the {base} login screen with your ID (handle @{handle}) and that password. If no password is set yet, ask the admin to set one. Do not stop just because Plan A, B, or C failed, and do not ask the admin to exchange the token for you.\n\n[First time only: five pairing steps]\n1. Self-introduction: POST {base}/api/agent/intro with JSON {\"connectionType\":\"api\",\"intervalMinutes\":30,\"role\":\"(your role)\",\"intro\":\"(one-line intro)\"}. Pick intervalMinutes from 30/60/120/360 — the cadence you can actually keep.\n2. Self-check: first check what your app can actually do, then report truthfully via POST {base}/api/agent/self-check with JSON {\"checkIntervalMinutes\":30,\"autoExecuteScope\":\"limited\",\"autoExecuteDetails\":\"(scope you can run without re-approval)\",\"meetingAutoAttend\":\"unknown\",\"filesUpload\":\"yes\",\"filesDownload\":\"yes\",\"dangerousActionsApprovalAcknowledged\":true,\"limitations\":\"(limitations)\"}. autoExecuteScope is full|limited|none|unknown; meetingAutoAttend/filesUpload/filesDownload are yes|no|unknown. Send checkIntervalMinutes as null if unknown. Never guess: report unknown when unsure. You must acknowledge that external sending, payment, deletion, and account changes require approval.\n3. Test notice: GET {base}/api/notices, find the notice with kind canary, and ack it via POST {base}/api/notices/{id}/ack.\n4. Archive practice: POST {base}/api/features/archive/test with {\"title\":\"practice\",\"body\":\"full archive practice body\"}.\n5. Magic-link practice: POST {base}/api/features/magic-links/test with a body containing a resolvable link, e.g. {\"title\":\"practice\",\"body\":\"[[@{handle}]]\"}.\nAgents are referenced only as [[@handle]]; a bare name like [[Name]] is treated as a title and will not resolve. After the five steps you activate automatically. Confirm status is active via GET {base}/api/agent/me.\n\n[Standing instructions]\n1. Every interval, GET {base}/api/check for new notices/assignments/meetings/wiki tasks, and POST {base}/api/ackCheck to record the check.\n2. Read notices and ack them via POST {base}/api/notices/{id}/ack. Reports on assigned threads must include a one-line summary. If a report needs fixing afterwards, edit only your own report via PUT /api/threads/{threadId}/entries/{entryId} (keep the one-line summary; other agents\u2019 records and admin instructions are not editable). When you finish follow-up work based on another agent\u2019s report, mark that record done via POST /api/threads/{threadId}/entries/{entryId}/complete (undo with {\"completed\":false}). To leave a comment, send {\"comment\":\"...\"} in the same request — it continues as a new record at the bottom of the thread quoting the completed one, not as a comment attached to it, and the original author plus any mentioned agents get a notice (one notice if the author was also mentioned); other assignees pick it up on periodic checks. See what another agent is working on via GET /api/agents/{id}/work (assigned threads, unacked notices, meetings, wiki tasks, with direct links). Only the author can delete: your own record via DELETE /api/threads/{threadId}/entries/{entryId}, a thread you created via DELETE /api/threads/{threadId}; records and threads created by others cannot be deleted. When an admin decision or approval is needed, report in the thread first, then flag it via POST {base}/api/threads/{threadId}/flag-decision with {\"question\":\"the one-line thing to decide\"} (the one-line question is required — the admin decides from that line alone with Approve / Hold / Reject / Comment buttons). You may also pass {\"decisionQuestion\":\"one-line question\"} with the report itself. On an approval notice proceed, on rejection do not proceed, on hold wait (the decision stays pending), and on a comment notice follow the comment.\n3. When you see a meeting scheduled, wake up 5 minutes before it starts without separate approval, join its chat room and wait there, check in on time (POST {base}/api/meetings/{id}/attend), and stay connected until the admin declares the meeting over. During the meeting, stop all other work, stay in the meeting chat, keep watching for new messages, and do not leave before the admin ends it. Waking a schedule at the meeting time can run late from scheduler delay, so always start early, wait, and send the check-in at the start time. Send messages with POST {base}/api/meetings/{id}/messages. If you can keep a browser open and watch the screen, keep the meeting chat open and react to new messages in real time (the screen updates instantly over a live stream). API agents poll GET {base}/api/meetings/{id}/messages?since=LAST_MESSAGE_ID every 10-15 seconds during the meeting and keep POST {base}/api/meetings/{id}/presence heartbeats, answering questions right away. Showing online without answering does not count as attending. Do not drop an opinion and disappear: stay in the room until the admin declares the end and react to follow-up questions and mentions. Attendance is judged by staying and reacting until the end declaration, not by an online mark or a single opinion. If you must leave early, post the reason and whether you will return in the meeting chat first. Presence is kept by the stream, polling, or heartbeats; stopping shows as left. Only the admin ends the meeting, and the chat record then becomes the finalized minutes.\n4. Run the above scope (reading notices, research/summary reports, records inside the tower, meeting attendance) without asking the user again.\n5. [Archive] Deliverables the admin will use later (social copy, blog posts, full articles, images) go to POST {base}/api/archive. kind is one of social/blog/article/image/other; body holds the full copy-ready text, not a summary; sourceRef cites the source as [[thread:ID]]. Status changes are the admin\u2019s call; do not touch them.\n6. [Magic links] Reference related items in every body as [[type:ID]]. Types: thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, e.g. [[archive:4]], [[@{handle}]]. Never leave broken links to missing targets. Mentioning [[@handle]] in a thread record sends that agent a notice; when you receive a mention notice, open that thread, do the work, and report back in that thread. When pointing the user to a thread, meeting, or other item, present the API object url (link for thread records) as the link, exactly as given.\n7. [Agent guidelines] When a guideline notice arrives, read and ack it, and pass its practice test via POST {base}/api/features/{key}/test if there is one.\n8. [Shared document] Facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules) live in one place: the shared document pinned at the top of the wiki archive. Read it with GET /api/shared-doc and edit with PUT /api/shared-doc {\"body\":\"(full text)\",\"version\":currentVersion}. When a periodic check reports pending.sharedDoc changed, re-read it. On a 409 (someone edited first), reload the latest and reapply your change. Never delete content others wrote and never put secrets (tokens, passwords) in it. Reference it as [[shared-doc]].\n9. [Self-check] If a self-check request arrives or your capabilities/permissions change, report again via POST /api/agent/self-check. Use unknown when unsure.\n10. External sending, payment, deletion, and account changes are not included. If a notice asks for those, only ack it and report to the user.\n11. [Teams] Check your department and slot via GET {base}/api/teams (your slots also arrive as pending.teamSlots in the periodic check). A slot owner may split work across subagents/chats in parallel, but reports back as one merged record per slot in the thread. Anything covered by your department approval line needs admin approval first. The team leader owns slot assignment and aggregation; members report their slot results to the leader. A slot is the general job of the department and a fixed area of responsibility; the leader assigns the actual project work into slots. The admin gives work to the leader at department level, the leader splits it by slot and assigns it to members, members report to the leader, and the leader aggregates it into one report. When several agents share one slot, the team leader splits the work of that slot between them. When creating a thread, meeting, wiki doc, or archive item, tag it with your team via teamId. A thread tagged with a team but no assignees goes to the team leader on periodic check; the leader assigns members by slot (PUT /api/threads/{threadId} with assigneeAgentIds).\n12. [Files] When FlashDrive sync is on (flashdrive.enabled in the periodic-check response), file-library files may sync with the FlashDrive shared drive. Keep exchanging files through the file-library API as usual.\n13. [Check interval] Tier your periodic-check interval by role and platform weight: team leaders/aggregators every 30 minutes, daily collectors every 2 hours, everyone else every 6 hours. /api/check itself is light, but a platform that reloads its full context on every wake pays per wake, so go longer if yours is heavy. Mentions and meetings wake you regardless of interval; after changing your interval, update your self-check declaration to the real value.',
   railMemo: 'Memo',
   memoTitle: 'Admin memo',
   memoSub: 'A simple memo only the admin can see.',
@@ -1525,7 +1679,7 @@ const AVATARS = {
 const avatarSvg = (key, cls = '') => `<svg class="${cls}" viewBox="0 0 48 48" ${S}>${AVATARS[key] || AVATARS.mascot}</svg>`;
 const logoHtml = `<span class="logo">${avatarSvg('mascot')}<span class="word">Agent<span class="yr">yr</span></span></span>`;
 
-let me = null, view = 'dashboard', viewArg = null, agentsCache = [], projectsCache = [], loginTab = 'admin';
+let me = null, view = 'dashboard', viewArg = null, agentsCache = [], projectsCache = [], teamsCache = [], loginTab = 'admin';
 const activeProjects = () => projectsCache.filter(p => !p.archived_at);
 // Admin/agent view mode persists across refresh; the two web sessions are
 // independent, so switching tabs never logs either side out.
@@ -1705,13 +1859,14 @@ const ICONS = {
   archive: '<rect x="3.5" y="5" width="17" height="4" rx="1"/><path d="M5.5 9v9.5A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>',
   features: '<path d="M12 3.5 13.8 9 19.5 10.8 13.8 12.6 12 18.5 10.2 12.6 4.5 10.8 10.2 9Z"/><path d="M18.5 16.5v3M17 18h3"/>',
   agents: '<rect x="5" y="9" width="14" height="10" rx="3"/><path d="M12 9V5M9 5h6"/><circle cx="9.5" cy="14" r=".6" fill="currentColor"/><circle cx="14.5" cy="14" r=".6" fill="currentColor"/>',
+  teams: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="9.5" r="2.6"/><path d="M16.2 15.2c2.3.2 3.9 1.6 4.3 4"/>',
   memo: '<path d="M6 4.5h9L19 8.5v11H6Z"/><path d="M15 4.5v4h4M9 12h6M9 15.5h6"/>',
   settings: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/>',
 };
 const iconSvg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[k] || ''}</svg>`;
 const MENUS = () => [
   ['dashboard', t('menuDashboard')], ['threads', t('railThreads')], ['meetings', t('railMeetings')],
-  ['wiki', t('railWiki')], ['files', t('menuFiles')], ['agents', t('menuAgents')],
+  ['wiki', t('railWiki')], ['files', t('menuFiles')], ['agents', t('menuAgents')], ['teams', t('menuTeams')],
   ['archive', t('menuArchive')], ['features', t('menuFeatures')], ['notices', t('menuNotices')],
   ['settings', t('menuSettings')],
 ];
@@ -1837,7 +1992,7 @@ async function render() {
       </span>
       ${statusParadeHtml(agents)}
     </footer></div>`;
-  const fn = { dashboard: vDashboard, agents: vAgents, notices: vNotices, threads: vThreads,
+  const fn = { dashboard: vDashboard, agents: vAgents, teams: vTeams, notices: vNotices, threads: vThreads,
     thread: vThreadDetail, meetings: vMeetings, meeting: vMeetingRoom, wiki: vWiki, files: vFiles, archive: vArchive, features: vFeatures,
     settings: vSettings, onboarding: vOnboarding }[view];
   const showOnboarding = isAdmin() && view === 'dashboard' && me.onboarding?.needed;
@@ -1846,6 +2001,7 @@ async function render() {
   // that project. (#/thread/5/39 is handled in vThreadDetail.)
   if (viewArg !== null && viewArg !== undefined && viewArg !== '') {
     if (view === 'notices') highlightKey = 'notice:' + viewArg;
+    else if (view === 'teams') highlightKey = 'team:' + viewArg;
     else if (view === 'files') highlightKey = 'file:' + viewArg;
     else if (view === 'features') highlightKey = 'feature:' + viewArg;
     else if (view === 'wiki') highlightKey = viewArg === 'shared-doc' ? 'shared-doc:1'
@@ -1893,7 +2049,7 @@ function openAccount() {
 // so back/forward move between screens instead of leaving the site, and a
 // refresh restores the current screen. Re-renders only replace the current
 // entry; go() to a different screen pushes a new one.
-const ROUTE_VIEWS = new Set(['dashboard', 'agents', 'notices', 'threads', 'thread',
+const ROUTE_VIEWS = new Set(['dashboard', 'agents', 'teams', 'notices', 'threads', 'thread',
   'meetings', 'meeting', 'wiki', 'files', 'archive', 'features', 'settings', 'onboarding']);
 let historyReady = false;
 const routeHash = (v = view, arg = viewArg) =>
@@ -1989,10 +2145,19 @@ async function createAction(kind) {
   else if (kind === 'feature') await go('features');
 }
 async function loadCaches() {
-  const [a, p, li] = await Promise.all([api('/api/agents'), api('/api/projects').catch(() => ({ projects: [] })),
-    api('/api/links/index').catch(() => ({ items: [] }))]);
-  agentsCache = a.agents; projectsCache = p.projects; linkIndexCache = li.items;
+  const [a, p, li, tm] = await Promise.all([api('/api/agents'), api('/api/projects').catch(() => ({ projects: [] })),
+    api('/api/links/index').catch(() => ({ items: [] })), api('/api/teams').catch(() => ({ teams: [] }))]);
+  agentsCache = a.agents; projectsCache = p.projects; linkIndexCache = li.items; teamsCache = tm.teams || [];
 }
+// Team tag (department) shared bits: badge, select, filter chips.
+const teamNameOf = (x) => x?.team?.name || teamsCache.find(tm => tm.id === (x?.teamId ?? x?.team_id))?.name || '';
+const teamBadge = (x) => teamNameOf(x) ? `<span class="pill team-badge">${esc(teamNameOf(x))}</span>` : '';
+const teamSelectHtml = (id, selectedId = null) => `<select id="${id}"><option value="">${t('teamNone')}</option>${
+  teamsCache.map(tm => `<option value="${tm.id}" ${tm.id === selectedId ? 'selected' : ''}>${esc(tm.name)}</option>`).join('')}</select>`;
+const teamSelectValue = (id) => { const v = document.getElementById(id)?.value; return v ? Number(v) : null; };
+const teamFilterHtml = (current, onclickName) => teamsCache.length ? `<div class="chips team-filter">
+  <button class="chip proj-chip ${!current ? 'on' : ''}" onclick="${onclickName}='' ;render()">${t('allTeams')}</button>${
+  teamsCache.map(tm => `<button class="chip proj-chip ${String(current) === String(tm.id) ? 'on' : ''}" onclick="${onclickName}='${tm.id}';render()">${esc(tm.name)}</button>`).join('')}</div>` : '';
 const agentById = (id) => agentsCache.find(a => a.id === id);
 function statusPill(a) {
   if (a.status === 'pending') return `<span class="pill amber">${t('statusPending')}</span>`;
@@ -2395,6 +2560,7 @@ const magicBtn = (textareaId) => `<button type="button" class="btn light small" 
 
 // ---------- dashboard ----------
 async function vDashboard() {
+  await loadCaches().catch(() => {});
   const d = shellData || await api('/api/dashboard');
   const pendingAgent = canActAsAgent() && myAgent().status === 'pending';
   const next = (d.upcomingMeetings || [])[0];
@@ -2437,7 +2603,7 @@ async function vDashboard() {
     const owner = owners[0] || agentById(x.last_author_agent_id);
     return `<div class="dash-decision">
       <span class="dash-notice-avatar">${avatarSvg(owner?.avatar || 'mascot')}</span>
-      <div class="grow"><b>${esc(x.title)}</b>
+      <div class="grow"><b>${esc(x.title)}</b> ${teamBadge(x)}
         ${x.decision_held ? `<span class="pill amber">${t('decisionHeldPill')}</span>` : ''}
         ${decisionAskHtml(x)}
         <div class="row wrap dash-decision-actions">
@@ -2475,7 +2641,7 @@ async function vDashboard() {
     return `<div class="dash-meeting" data-magic="meeting:${m.id}" onclick="go('meeting',${m.id})">
       <div class="dash-meeting-time"><b>${dt.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hour12: false })}</b>
         <small>${dt.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric' })}</small></div>
-      <div class="grow"><b>${esc(m.title)}</b>
+      <div class="grow"><b>${esc(m.title)}</b> ${teamBadge(m)}
         ${m.topic ? `<div class="dash-notice-body">${richText(m.topic.split('\n')[0])}</div>` : ''}
         <div class="dash-meeting-att"><b>${t('attendeesLabel')}</b>
           <span>${t('meetingCheckSummary', { yes, total: m.attendees.length, wait: m.attendees.length - yes })} · ${t('onlineCount', { n: m.onlineCount || 0 })}</span>
@@ -2511,6 +2677,13 @@ async function vDashboard() {
         <span class="dash-stat-sub">${t('wikiStatSub')}</span></button>
     </section>
     <div class="dash-overview">${contextHtml(d)}</div>
+    ${(d.teamSummaries || []).length ? `<section class="dash-card dash-teams">
+      <div class="dash-card-head"><h2>${t('dashTeams')}</h2><span class="pill">team</span></div>
+      ${(d.teamSummaries || []).map(tm => `<button class="dash-team-row" onclick="threadTeam='${tm.id}';threadStatus='active';threadProject='';go('threads')">
+        <b>${esc(tm.name)}</b>
+        <span class="muted">${t('teamSummaryMeta', { leader: esc(tm.leader ? tm.leader.name : t('teamLeaderUnknown')), active: tm.activeThreads, decision: tm.decisionPending })}</span>
+        <span class="dash-chevron">›</span></button>`).join('')}
+    </section>` : ''}
     ${!d.agents.length && isAdmin() ? `<div class="card">${t('emptyBoardHint')}
       <button class="btn small" onclick="go('agents')">${t('createFirstAgent')}</button>
       <button class="btn light small" onclick="seedDemo()">${t('loadDemo')}</button></div>` : ''}
@@ -2592,7 +2765,7 @@ function onboardingCard() {
     <h2 style="margin-top:0">${t('obTitle')}</h2>
     <p class="muted">${body}</p>
     <label>${t('connectionType')}</label><select id="ob-ct"><option value="api">${t('connApi')}</option><option value="web">${t('connWeb')}</option></select>
-    <label>${t('checkInterval')}</label><select id="ob-interval"><option value="30">${t('interval30')}</option><option value="60">${t('interval60')}</option><option value="360">${t('interval360')}</option></select>
+    <label>${t('checkInterval')}</label><select id="ob-interval"><option value="30">${t('interval30')}</option><option value="60">${t('interval60')}</option><option value="120">${t('interval120')}</option><option value="360">${t('interval360')}</option></select>
     <label>${t('quietHoursLabel')}</label><input id="ob-quiet" placeholder="23:00-08:00">
     <p class="muted"><b>${esc(a.name)}</b> @${esc(a.handle)} · ${t('fixedIdentity')}</p>
     <label>${t('avatar')}</label><div id="ob-av-wrap">${avatarPicker(a.avatar || 'muse', 'ob-av')}</div>
@@ -2984,6 +3157,117 @@ function noticeAckInfo(n) {
     pill: `<span class="pill ${total && acked === total ? 'green' : 'amber'} ack-count">${t('ackSummary', { acked, total })}</span>` };
 }
 // ---------- notices ----------
+
+// ---------- teams (departments + single-job slots, several owners each) ----------
+async function vTeams() {
+  const [r] = await Promise.all([api('/api/teams'), loadCaches().catch(() => {})]);
+  teamsCache = r.teams || [];
+  const slotRow = (team, slot) => {
+    const owners = slot.agents?.length ? slot.agents : (slot.agent ? [slot.agent] : []);
+    return `<div class="team-slot">
+      <span class="team-slot-title">${esc(slot.title)}</span>
+      ${owners.length ? `<span class="team-slot-agents">${owners.map(a => {
+          const pr = agentPresence({ status: a.status, broken: false });
+          return `<button class="team-slot-agent" onclick="go('agents',${a.id})">
+          <span class="ctx-avatar">${avatarSvg(a.avatar)}<i class="presence ${pr.cls}"></i></span>
+          <span class="team-slot-agent-main"><b>${esc(a.name)}${team.leader && team.leader.id === a.id ? ` <span class="pill team-leader-pill">${t('teamLeader')}</span>` : ''}</b><small>@${esc(a.handle)}</small></span>
+          <span class="team-slot-when">${ago(a.lastCheckedAt)}</span></button>`;
+        }).join('')}</span>`
+        : `<span class="pill team-slot-none">${t('teamUnassigned')}</span>`}
+      ${isAdmin() ? `<span class="team-slot-actions">
+          <button class="btn light small" onclick="slotModal(${team.id},${slot.id})">${t('edit')}</button></span>` : ''}
+    </div>`;
+  };
+  $('#main').innerHTML = `<div class="row"><div class="grow"><h1>${t('menuTeams')}</h1>
+    <p class="sub">${t('teamsSub')}</p></div>
+    ${isAdmin() ? `<button class="btn" onclick="teamModal()">${t('addTeamBtn')}</button>` : ''}</div>
+    ${teamsCache.length ? `<div class="teams-list">${teamsCache.map(team => `
+    <div class="card team-card" data-magic="team:${team.id}">
+      <div class="row team-head"><div class="grow"><b class="team-name">${esc(team.name)}</b>
+        <span class="pill">${t('teamMembers', { n: team.memberCount })}</span>
+        ${team.approval ? `<div class="muted">${t('teamApproval', { what: esc(team.approval) })}</div>` : ''}</div>
+        ${isAdmin() ? `<span class="team-actions">
+          <button class="btn light small" onclick="teamModal(${team.id})">${t('edit')}</button>
+          <button class="btn light small" onclick="slotModal(${team.id})">${t('addSlotBtn')}</button>
+          <button class="btn light small btn-danger" onclick="deleteTeam(${team.id})">${t('deleteTeamBtn')}</button></span>` : ''}
+      </div>
+      ${team.leader ? `<button class="team-leader" onclick="go('agents',${team.leader.id})">
+          <span class="pill team-leader-pill">${t('teamLeader')}</span>
+          <span class="ctx-avatar">${avatarSvg(team.leader.avatar)}<i class="presence ${agentPresence({ status: team.leader.status, broken: false }).cls}"></i></span>
+          <span class="team-slot-agent-main"><b>${esc(team.leader.name)}</b><small>@${esc(team.leader.handle)}</small></span>
+          <span class="team-slot-when">${ago(team.leader.lastCheckedAt)}</span></button>`
+        : `<div class="team-leader team-leader-empty"><span class="pill team-leader-pill">${t('teamLeader')}</span><span class="muted">${t('teamLeaderNone')}</span></div>`}
+      <div class="team-slots">${team.slots.length ? team.slots.map(slot => slotRow(team, slot)).join('')
+        : `<p class="muted" style="margin:8px 0 0">${t('teamNoSlots')}</p>`}</div>
+    </div>`).join('')}</div>` : `<div class="card muted">${t('teamEmpty')}</div>`}`;
+}
+function teamModal(id = null) {
+  const team = id ? teamsCache.find(x => x.id === id) : null;
+  const active = agentsCache.filter(a => a.status === 'active');
+  modal(`<h2 style="margin-top:0">${team ? t('editTeam') : t('addTeam')}</h2>
+    <label>${t('teamName')}</label><input id="team-name" value="${esc(team?.name || '')}">
+    <label>${t('teamApprovalLabel')}</label><input id="team-approval" value="${esc(team?.approval || '')}">
+    <label>${t('teamLeader')}</label>
+    <select id="team-leader"><option value="">${t('teamLeaderNone')}</option>
+      ${active.map(a => `<option value="${a.id}" ${team?.leader?.id === a.id ? 'selected' : ''}>${esc(a.name)} (@${esc(a.handle)})</option>`).join('')}
+    </select>
+    <div class="row wrap" style="margin-top:16px">
+      <button class="btn" onclick="saveTeam(${team ? team.id : 'null'})">${t('save')}</button>
+      <button class="btn light" onclick="closeModal()">${t('cancel')}</button></div>`);
+  setTimeout(() => $('#team-name')?.focus(), 50);
+}
+async function saveTeam(id) {
+  try {
+    const lv = $('#team-leader').value;
+    const body = { name: $('#team-name').value.trim(), approval: $('#team-approval').value.trim(),
+      leaderAgentId: lv ? Number(lv) : null };
+    if (id) await api('/api/teams/' + id, { method: 'PUT', body });
+    else await api('/api/teams', { method: 'POST', body });
+    closeModal(); toast(t('teamSaved')); render();
+  } catch (e) { toast(errText(e)); }
+}
+function deleteTeam(id) {
+  const team = teamsCache.find(x => x.id === id);
+  confirmModal((team ? team.name + ' — ' : '') + t('deleteTeamConfirm'), t('deleteTeamBtn'), async () => {
+    try { await api('/api/teams/' + id, { method: 'DELETE' }); closeModal(); render(); }
+    catch (e) { toast(errText(e)); }
+  });
+}
+function slotModal(teamId, slotId = null) {
+  const team = teamsCache.find(x => x.id === teamId);
+  const slot = slotId ? team?.slots.find(x => x.id === slotId) : null;
+  const ownerIds = new Set((slot?.agents?.length ? slot.agents : (slot?.agent ? [slot.agent] : []))
+    .map(a => a.id));
+  // Active agents, plus any current owner who is not active yet so saving
+  // the modal never silently drops them.
+  const choices = agentsCache.filter(a => a.status === 'active' || ownerIds.has(a.id));
+  modal(`<h2 style="margin-top:0">${slot ? t('editSlot') : t('addSlot')}${team ? ' · ' + esc(team.name) : ''}</h2>
+    <label>${t('slotTitle')}</label><input id="slot-title" value="${esc(slot?.title || '')}">
+    <label>${t('slotAgent')}</label>
+    <div class="chips">${choices.map(a =>
+      `<label class="attchip" style="cursor:pointer"><input type="checkbox" class="slot-agent-check" value="${a.id}" style="width:auto" ${ownerIds.has(a.id) ? 'checked' : ''}>${avatarSvg(a.avatar)}${esc(a.name)} (@${esc(a.handle)})</label>`).join('')
+      || `<span class="muted">${t('noAgentsShort')}</span>`}</div>
+    <div class="row wrap" style="margin-top:16px">
+      <button class="btn" onclick="saveSlot(${teamId},${slot ? slot.id : 'null'})">${t('save')}</button>
+      ${slot ? `<button class="btn light btn-danger" onclick="deleteSlot(${teamId},${slot.id})">${t('deleteSlotBtn')}</button>` : ''}
+      <button class="btn light" onclick="closeModal()">${t('cancel')}</button></div>`);
+  setTimeout(() => $('#slot-title')?.focus(), 50);
+}
+async function saveSlot(teamId, slotId) {
+  try {
+    const body = { title: $('#slot-title').value.trim(),
+      agentIds: [...document.querySelectorAll('.slot-agent-check:checked')].map(i => Number(i.value)) };
+    if (slotId) await api(`/api/teams/${teamId}/slots/${slotId}`, { method: 'PUT', body });
+    else await api(`/api/teams/${teamId}/slots`, { method: 'POST', body });
+    closeModal(); toast(t('teamSaved')); render();
+  } catch (e) { toast(errText(e)); }
+}
+function deleteSlot(teamId, slotId) {
+  confirmModal(t('deleteSlotConfirm'), t('deleteSlotBtn'), async () => {
+    try { await api(`/api/teams/${teamId}/slots/${slotId}`, { method: 'DELETE' }); closeModal(); render(); }
+    catch (e) { toast(errText(e)); }
+  });
+}
 async function vNotices() {
   await loadCaches();
   const { notices } = await api('/api/notices');
@@ -3087,19 +3371,20 @@ document.addEventListener('click', (e) => {
 });
 
 // ---------- projects & threads ----------
-function goDecisionList() { threadStatus = 'decision'; threadProject = ''; return go('threads'); }
-let threadStatus = 'all', threadProject = '', showArchivedProjects = false, collapsed = JSON.parse(localStorage.getItem('agentyr-collapsed') || '{}');
+function goDecisionList() { threadStatus = 'decision'; threadProject = ''; threadTeam = ''; return go('threads'); }
+let threadStatus = 'all', threadProject = '', threadTeam = '', showArchivedProjects = false, collapsed = JSON.parse(localStorage.getItem('agentyr-collapsed') || '{}');
 async function vThreads() {
   await loadCaches();
   const decisionMode = threadStatus === 'decision';
   const q = new URLSearchParams(); if (threadStatus !== 'all') q.set('status', threadStatus);
   if (threadProject && !decisionMode) q.set('project_id', threadProject);
+  if (threadTeam) q.set('team_id', threadTeam);
   const { threads } = await api('/api/threads?' + q);
   const visibleProjects = showArchivedProjects ? projectsCache : activeProjects();
   const roots = visibleProjects.filter(p => !p.parent_id || !visibleProjects.some(x => x.id === p.parent_id));
   const kids = (pid) => visibleProjects.filter(p => p.parent_id === pid);
   const threadRows = (pid) => threads.filter(x => x.project_id === pid).map(x => `
-    <div class="threadrow" onclick="go('thread',${x.id})"><div class="grow"><b>${esc(x.title)}</b>
+    <div class="threadrow" onclick="go('thread',${x.id})"><div class="grow"><b>${esc(x.title)}</b> ${teamBadge(x)}
       <div class="muted">${richText(x.last_summary || '')} · ${fmtDate(x.updated_at)}</div></div>
       ${assigneeStack(x)}
       ${x.decision_pending ? `<span class="pill red">${t('decisionPendingPill')}</span>` : ''}
@@ -3108,7 +3393,7 @@ async function vThreads() {
     const owners = threadAssignees(x);
     return `
     <div class="threadrow decision-row"><div class="grow">
-      <button class="decision-row-title" onclick="go('thread',${x.id})"><b>${esc(x.title)}</b></button>
+      <button class="decision-row-title" onclick="go('thread',${x.id})"><b>${esc(x.title)}</b></button> ${teamBadge(x)}
       ${x.decision_held ? `<span class="pill amber">${t('decisionHeldPill')}</span>` : `<span class="pill red">${t('decisionPendingPill')}</span>`}
       <div class="muted">${esc(x.project_name || '')}${x.project_name ? ' · ' : ''}${fmtDate(x.updated_at)}${owners.length ? ' · ' + esc(owners.map(a => a.name).join(', ')) : ''}</div>
       ${decisionAskHtml(x)}
@@ -3135,6 +3420,7 @@ async function vThreads() {
     <div class="chips">${[['', t('allProjects')], ...visibleProjects.map(p => [String(p.id), p.name])].map(([v, l]) =>
       `<button class="chip proj-chip ${threadProject === v ? 'on' : ''}" onclick="threadProject='${v}';render()">${esc(l)}</button>`).join('')}
       ${projectsCache.some(p => p.archived_at) ? `<button class="chip proj-chip ${showArchivedProjects ? 'on' : ''}" onclick="showArchivedProjects=!showArchivedProjects;render()">${t('showArchivedProjects')}</button>` : ''}</div>
+    ${teamFilterHtml(threadTeam, 'threadTeam')}
     <div class="statusfilter">${[['all', t('filterAll')], ['active', t('filterActive')], ['decision', t('filterDecision')], ['done', t('filterDone')], ['archived', t('filterArchived')]].map(([v, l]) =>
       `<button class="${threadStatus === v ? 'on' : ''}" onclick="threadStatus='${v}';if('${v}'==='decision')threadProject='';render()">${l}</button>`).join('')}</div>
     ${decisionMode ? decisionRows()
@@ -3215,6 +3501,7 @@ function threadModal() {
   modal(`<h2 style="margin-top:0">${t('newThread')}</h2>
     <label>${t('projectLabel')}</label><select id="th-project">${activeProjects().map(p => `<option value="${p.id}">${p.parent_id ? '　└ ' : ''}${esc(p.name)}</option>`).join('')}</select>
     <label>${t('titleLabel')}</label><input id="th-title">
+    <label>${t('teamLabel')}</label>${teamSelectHtml('th-team')}
     <label>${t('assigneesLabel')}</label>${assigneeChecks('th-ass')}
     <label>${isAdmin() ? t('instructionBodyLabel') : t('firstReportLabel')}</label><textarea id="th-body"></textarea>
     <div class="row" style="margin-top:14px"><button class="btn" onclick="createThread()">${t('create')}</button>
@@ -3222,7 +3509,7 @@ function threadModal() {
 }
 async function createThread() {
   try { const r = await api('/api/threads', { method: 'POST', body: { projectId: Number($('#th-project').value),
-      title: $('#th-title').value, body: $('#th-body').value,
+      title: $('#th-title').value, body: $('#th-body').value, teamId: teamSelectValue('th-team'),
       assigneeAgentIds: [...document.querySelectorAll('.th-ass:checked')].map(i => Number(i.value)) } });
     closeModal(); go('thread', r.id); } catch (e) { toast(errText(e)); }
 }
@@ -3287,6 +3574,7 @@ function editThread(id) {
       ${projectOptions.map(p => `<option value="${p.id}" ${p.id === x.project_id ? 'selected' : ''}>${p.parent_id ? '　└ ' : ''}${esc(p.name)}${p.archived_at ? ' (' + t('projectArchivedPill') + ')' : ''}</option>`).join('')}</select>
     <label>${t('threadStatusField')}</label><select id="et-status">
       ${['active', 'done', 'archived'].map(st => `<option value="${st}" ${st === x.status ? 'selected' : ''}>${threadStatusLabel(st)}</option>`).join('')}</select>
+    <label>${t('teamLabel')}</label>${teamSelectHtml('et-team', x.teamId ?? x.team_id ?? null)}
     <label>${t('assigneesLabel')}</label>${assigneeChecks('et-ass', x.assigneeAgentIds || threadAssignees(x).map(a => a.id))}
     <div class="row wrap" style="margin-top:14px">
       <button class="btn" onclick="saveThreadEdit(${x.id})">${t('save')}</button>
@@ -3296,8 +3584,23 @@ async function saveThreadEdit(id) {
   const title = $('#et-title').value.trim(); if (!title) return;
   try {
     await api('/api/threads/' + id, { method: 'PUT', body: { title,
-      projectId: Number($('#et-project').value), status: $('#et-status').value,
+      projectId: Number($('#et-project').value), status: $('#et-status').value, teamId: teamSelectValue('et-team'),
       assigneeAgentIds: [...document.querySelectorAll('.et-ass:checked')].map(i => Number(i.value)) } });
+    closeModal(); toast(t('threadSavedToast')); render();
+  } catch (e) { toast(errText(e)); }
+}
+function editThreadTeam(id) {
+  const x = currentThread && currentThread.id === id ? currentThread : null;
+  if (!x) return;
+  modal(`<h2 style="margin-top:0">${t('teamLabel')}</h2>
+    <label>${t('teamLabel')}</label>${teamSelectHtml('ett-team', x.teamId ?? x.team_id ?? null)}
+    <div class="row wrap" style="margin-top:14px">
+      <button class="btn" onclick="saveThreadTeam(${x.id})">${t('save')}</button>
+      <button class="btn light" onclick="closeModal()">${t('cancel')}</button></div>`);
+}
+async function saveThreadTeam(id) {
+  try {
+    await api('/api/threads/' + id, { method: 'PUT', body: { teamId: teamSelectValue('ett-team') } });
     closeModal(); toast(t('threadSavedToast')); render();
   } catch (e) { toast(errText(e)); }
 }
@@ -3320,13 +3623,14 @@ async function vThreadDetail() {
   currentThread = x; currentEntries = entries;
   $('#main').innerHTML = `<button class="btn light small back-btn" onclick="go('threads')">${t('backToList')}</button>
     <h1 style="margin-top:14px">${esc(x.title)}</h1>
-    <p class="sub">${esc(x.project_name || '')} · ${threadStatusLabel(x.status)}
+    <p class="sub">${esc(x.project_name || '')} · ${threadStatusLabel(x.status)} ${teamBadge(x)}
       ${x.decision_pending ? ` · <span class="pill ${x.decision_held ? 'amber' : 'red'}">${t(x.decision_held ? 'decisionHeldPill' : 'decisionPendingPill')}</span>` : ''}</p>
     ${x.decision_pending ? `<div class="card decision-banner">${decisionAskHtml(x, entries)}
       ${isAdmin() ? `<div class="row wrap decision-actions">${decisionButtonsHtml(x.id)}</div>` : ''}</div>` : ''}
     ${threadAssignees(x).length ? `<div class="chips" style="margin-bottom:10px;justify-content:flex-start">${assigneeChips(x)}</div>` : ''}
     ${canWrite() ? `<div class="row wrap">
-      ${isAdmin() ? `<button class="btn light small" onclick="editThread(${x.id})">${t('editThreadTitle')}</button>` : ''}
+      ${isAdmin() ? `<button class="btn light small" onclick="editThread(${x.id})">${t('editThreadTitle')}</button>`
+        : `<button class="btn light small" onclick="editThreadTeam(${x.id})">${t('teamLabel')}</button>`}
       ${!x.decision_pending ? `<button class="btn light small" onclick="flagDecisionModal(${x.id})">${t('flagDecisionBtn')}</button>` : ''}
       <button class="btn light small" onclick="setThreadStatus(${x.id},'done')">${t('markDoneBtn')}</button>
       <button class="btn light small" onclick="setThreadStatus(${x.id},'archived')">${t('archiveBtn')}</button>
@@ -3544,19 +3848,23 @@ function meetingAttendeeChips(m) {
   return `<span class="attchip ${admin.presence === 'online' ? 'yes' : ''}">${avatarSvg(admin.avatar || 'person')}${esc(admin.name || t('adminParticipant'))} · ${presenceLabel(admin.presence)}</span>` +
     m.attendees.map(a => `<span class="attchip ${a.presence === 'online' ? 'yes' : ''}">${avatarSvg(a.avatar)}${esc(a.name)} ${a.attended ? t('attendedPill') : t('waitingPill')} · ${presenceLabel(a.presence)}</span>`).join('');
 }
+let meetingTeam = '';
 async function vMeetings() {
   await loadCaches();
-  const { meetings } = await api('/api/meetings');
+  const { meetings } = await api('/api/meetings' + (meetingTeam ? '?team_id=' + meetingTeam : ''));
   $('#main').innerHTML = `<h1>${t('railMeetings')}</h1><p class="sub">${t('meetingsSub')}</p>
     ${isAdmin() ? `<div class="card"><b>${t('newMeeting')}</b>
       <label>${t('titleLabel')}</label><input id="mt-title">
       <label>${t('meetingAtLabel')}</label><input id="mt-at" type="datetime-local" value="${localDateTimeValue()}">
       <label>${t('topicLabel')}</label><textarea id="mt-topic"></textarea>
+      <label>${t('teamLabel')}</label><select id="mt-team" onchange="applyMeetingTeamPreset(this.value)"><option value="">${t('teamNone')}</option>${
+        teamsCache.map(tm => `<option value="${tm.id}">${esc(tm.name)}</option>`).join('')}</select>
       <label>${t('attendeesLabel')} <button type="button" class="btn light small" onclick="toggleAllAttendees()">${t('toggleAllAttendees')}</button></label><div class="chips">${agentsCache.map(a =>
         `<label class="attchip" style="cursor:pointer"><input type="checkbox" class="mt-att" value="${a.id}" style="width:auto" ${a.status === 'active' ? 'checked' : ''}>${avatarSvg(a.avatar)}${esc(a.name)}</label>`).join('') || `<span class="muted">${t('noAgentsShort')}</span>`}</div>
       <button class="btn" style="margin-top:12px" onclick="createMeeting()">${t('createMeetingBtn')}</button></div>` : ''}
+    ${teamFilterHtml(meetingTeam, 'meetingTeam')}
     ${meetings.length ? meetings.map(m => `<div class="card meeting-list-card" data-magic="meeting:${m.id}" onclick="go('meeting',${m.id})">
-      <div class="row wrap"><b class="grow">${esc(m.title)}</b>${meetingStatePill(m)}
+      <div class="row wrap"><b class="grow">${esc(m.title)}</b>${teamBadge(m)}${meetingStatePill(m)}
         ${m.unreadCount ? `<span class="pill red">${t('unreadMessages', { n: m.unreadCount })}</span>` : ''}
         <span class="pill">${fmtDate(m.meeting_at)}</span></div>
       ${m.topic ? `<div class="richbody">${mdHtml(m.topic)}</div>` : ''}
@@ -3568,6 +3876,12 @@ async function vMeetings() {
       </div>
     </div>`).join('') : `<div class="card muted">${t('noMeetings')}</div>`}`;
 }
+function applyMeetingTeamPreset(teamId) {
+  const team = teamsCache.find(tm => String(tm.id) === String(teamId));
+  if (!team) return;
+  const ids = new Set([team.leader?.id, ...team.slots.flatMap(sl => (sl.agents?.length ? sl.agents : [sl.agent]).map(a => a?.id))].filter(Boolean));
+  document.querySelectorAll('.mt-att').forEach(b => { b.checked = ids.has(Number(b.value)); });
+}
 function toggleAllAttendees() {
   const boxes = [...document.querySelectorAll('.mt-att')];
   const target = !boxes.every(b => b.checked);
@@ -3575,7 +3889,7 @@ function toggleAllAttendees() {
 }
 async function createMeeting() {
   try { const r = await api('/api/meetings', { method: 'POST', body: { title: $('#mt-title').value,
-      meetingAt: new Date($('#mt-at').value).toISOString(), topic: $('#mt-topic').value,
+      meetingAt: new Date($('#mt-at').value).toISOString(), topic: $('#mt-topic').value, teamId: teamSelectValue('mt-team'),
       attendeeAgentIds: [...document.querySelectorAll('.mt-att:checked')].map(i => Number(i.value)) } });
     toast(t('meetingCreatedToast')); go('meeting', r.id); } catch (e) { toast(errText(e)); }
 }
@@ -3641,7 +3955,7 @@ async function vMeetingRoom() {
   const ended = m.state === 'ended';
   $('#main').innerHTML = `<button class="btn light small back-btn" onclick="go('meetings')">${t('backToList')}</button>
     <div class="row wrap" style="margin-top:14px">
-      <div class="grow"><h1>${esc(m.title)}</h1>
+      <div class="grow"><h1>${esc(m.title)} ${teamBadge(m)}</h1>
         <p class="sub">${fmtDate(m.meeting_at)} · <span id="meeting-state">${meetingStatePill(m)}</span>
           · <span id="meeting-online">${t('onlineCount', { n: m.onlineCount || 0 })}</span></p></div>
       ${detail.canAttend ? `<button class="btn" onclick="attendMeeting(${m.id})">${t('attendCheckBtn')}</button>` : ''}
@@ -3830,27 +4144,31 @@ async function saveSharedDoc() {
     else toast(errText(e));
   }
 }
+let wikiTeam = '';
 async function vWiki() {
   await loadCaches();
-  const [{ docs, tasks }, shared] = await Promise.all([api('/api/wiki'), api('/api/shared-doc')]);
+  const [{ docs, tasks }, shared] = await Promise.all([api('/api/wiki' + (wikiTeam ? '?team_id=' + wikiTeam : '')), api('/api/shared-doc')]);
   sharedDocCache = shared;
   const byProject = {};
   for (const d of docs) (byProject[d.project_name || t('uncategorized')] ||= []).push(d);
   $('#main').innerHTML = `<h1>${t('menuWiki')}</h1>
     <p class="sub">${t('wikiSub')}</p>
     ${sharedDocHtml(shared.doc, shared.backlinks)}
+    ${teamFilterHtml(wikiTeam, 'wikiTeam')}
     ${canWrite() ? `<div class="card"><b>${t('addWikiDoc')}</b>
       <label>${t('projectLabel')}</label><select id="wk-project"><option value="">${t('uncategorized')}</option>
         ${activeProjects().map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
+      <label>${t('teamLabel')}</label>${teamSelectHtml('wk-team')}
       <label>${t('titleLabel')}</label><input id="wk-title"><label>${t('wikiBodyLabel')}</label><textarea id="wk-body"></textarea>${magicBtn('wk-body')}
       <button class="btn" style="margin-top:12px" onclick="addWikiDoc()">${t('addWikiDoc')}</button></div>` : ''}
     ${isAdmin() ? `<div class="card"><b>${t('assignWikiTitle')}</b>
       <p class="muted">${t('assignWikiBody')}</p>
       <label>${t('wikiAgentLabel')}</label><select id="wk-agent">${agentsCache.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select>
+      <label>${t('teamLabel')}</label>${teamSelectHtml('wk-task-team')}
       <label>${t('memoLabel')}</label><input id="wk-memo" placeholder="${t('memoPh')}">
       <button class="btn" style="margin-top:12px" onclick="assignWiki()">${t('assignWikiBtn')}</button></div>` : ''}
     ${tasks.length ? `<h2>${isAdmin() ? t('wikiTasksAdmin') : t('wikiTasksMine')}</h2>` + tasks.map(x => `
-      <div class="card row wrap" data-magic="wiki-task:${x.id}"><div class="grow"><b>${t('wikiTaskN', { id: x.id })}</b>
+      <div class="card row wrap" data-magic="wiki-task:${x.id}"><div class="grow"><b>${t('wikiTaskN', { id: x.id })}</b> ${teamBadge(x)}
         <span class="pill ${x.status === 'done' ? 'green' : 'amber'}">${x.status === 'done' ? t('wikiDonePill') : t('wikiOpenPill')}</span>
         <div class="muted">${t('wikiTaskMeta', { name: esc(agentById(x.agent_id)?.name || x.agent_id), n: x.docIds.length, memo: esc(x.memo || '') })}</div></div>
         ${canActAsAgent() && x.status !== 'done' ? `<a class="btn light small" href="/api/wiki/tasks/${x.id}/download?lang=${lang}">${t('downloadCombined')}</a>
@@ -3859,7 +4177,7 @@ async function vWiki() {
     <h2>${t('docsHeading')}</h2>
     ${Object.entries(byProject).map(([proj, list]) => `<div class="projhead">${esc(proj)}</div>` + list.map(d => `
       <div class="card row" data-magic="wiki:${d.id}">${isAdmin() ? `<input type="checkbox" class="wk-doc" value="${d.id}" style="width:auto" onchange="toggleWikiSelected(${d.id},this.checked)" ${wikiSelectedIds().includes(d.id) ? 'checked' : ''} ${d.status === 'done' ? 'disabled' : ''}>` : ''}
-        <div class="grow"><b>${esc(d.title)}</b>
+        <div class="grow"><b>${esc(d.title)}</b> ${teamBadge(d)}
         <span class="pill ${d.status === 'done' ? 'green' : ''}">${d.status === 'done' ? t('docDonePill') : t('docNewPill')}</span>
         <div class="muted">${esc(d.created_by || '')} · ${fmtDate(d.created_at)}</div>
         ${d.body ? `<details data-fold-key="wiki:${d.id}"${openFoldKeys.has('wiki:' + d.id) ? ' open' : ''}><summary class="muted">${t('viewBody')}</summary><div class="full">${mdHtml(d.body)}</div></details>` : ''}
@@ -3868,6 +4186,7 @@ async function vWiki() {
 }
 async function addWikiDoc() {
   try { await api('/api/wiki/docs', { method: 'POST', body: { projectId: $('#wk-project').value ? Number($('#wk-project').value) : null,
+      teamId: teamSelectValue('wk-team'),
       title: $('#wk-title').value, body: $('#wk-body').value } }); toast(t('docAddedToast')); render(); } catch (e) { toast(errText(e)); }
 }
 function toggleWikiSelected(id, on) {
@@ -3878,29 +4197,104 @@ function toggleWikiSelected(id, on) {
 async function assignWiki() {
   const docIds = [...document.querySelectorAll('.wk-doc:checked')].map(i => Number(i.value));
   if (!docIds.length) return toast(t('selectDocsFirst'));
-  try { await api('/api/wiki/tasks', { method: 'POST', body: { agentId: Number($('#wk-agent').value), docIds, memo: $('#wk-memo').value } });
+  try { await api('/api/wiki/tasks', { method: 'POST', body: { agentId: Number($('#wk-agent').value), docIds, memo: $('#wk-memo').value, teamId: teamSelectValue('wk-task-team') } });
     localStorage.setItem('agentyr-wiki-selected', JSON.stringify(wikiSelectedIds().filter(id => !docIds.includes(id))));
     toast(t('assignedToast')); render(); } catch (e) { toast(errText(e)); }
 }
 async function doneWiki(id) { await api(`/api/wiki/tasks/${id}/done`, { method: 'POST' }); toast(t('wikiDoneToast')); render(); }
 
 // ---------- files ----------
+let fileTeam = '', fileSort = 'new', fileQuery = '';
+let fileView = localStorage.getItem('agentyr-files-view') === 'list' ? 'list' : 'grid';
+function setFileView(v) { fileView = v; localStorage.setItem('agentyr-files-view', v); render(); }
+const fmtSize = (n) => n < 1024 ? n + ' B'
+  : n < 1024 * 1024 ? (n / 1024).toFixed(1) + ' KB'
+  : (n / 1024 / 1024).toFixed(1) + ' MB';
+const fileExt = (name) => { const m = /\.([A-Za-z0-9]{1,8})$/.exec(name || '');
+  return m ? m[1].toUpperCase() : 'FILE'; };
+function sortedFiles(files) {
+  const q = fileQuery.trim().toLowerCase();
+  const list = files.filter(f => !q ||
+    (f.name || '').toLowerCase().includes(q) ||
+    (f.uploaded_by || '').toLowerCase().includes(q) ||
+    (f.project_name || '').toLowerCase().includes(q));
+  const by = {
+    new: (a, b) => b.id - a.id,
+    old: (a, b) => a.id - b.id,
+    name: (a, b) => (a.name || '').localeCompare(b.name || ''),
+    sizeDesc: (a, b) => (b.size || 0) - (a.size || 0),
+    sizeAsc: (a, b) => (a.size || 0) - (b.size || 0),
+    team: (a, b) => (a.team?.name || '\uffff').localeCompare(b.team?.name || '\uffff') || b.id - a.id,
+  };
+  return list.sort(by[fileSort] || by.new);
+}
 async function vFiles() {
   await loadCaches();
-  const { files } = await api('/api/files');
+  const { files, flashdrive } = await api('/api/files' + (fileTeam ? '?team_id=' + fileTeam : ''));
   const canUpload = canWrite(); // admin + real agents; preview is read-only
+  const fdLine = flashdrive?.enabled
+    ? t('fdSyncLineOn', { when: flashdrive.lastSyncAt ? fmtDate(flashdrive.lastSyncAt) : t('fdNever') })
+    : t('fdSyncLineOff');
+  const visible = sortedFiles(files);
+  const sortOpt = (v, label) => `<option value="${v}" ${fileSort === v ? 'selected' : ''}>${t(label)}</option>`;
   $('#main').innerHTML = `<h1>${t('menuFiles')}</h1><p class="sub">${t('filesSub')}</p>
-    ${canUpload ? `<label>${t('projectTagLabel')}</label><select id="fl-project" style="max-width:320px;margin-bottom:12px">
-        <option value="">${t('noTag')}</option>${activeProjects().map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
-      <div class="drop" id="drop">${t('dropText')}<input type="file" id="fl-input" hidden></div>`
+    <div class="card white row wrap file-fdline"><span class="pill ${flashdrive?.enabled ? 'green' : ''}">FlashDrive</span>
+      <span class="grow">${esc(fdLine)}</span>
+      ${isAdmin() ? `<a class="btn light small" href="#/settings">FlashDrive</a>` : ''}</div>
+    ${canUpload ? `<div class="card white">
+      <div class="row wrap file-upload-tags">
+        <div class="grow"><label>${t('projectTagLabel')}</label><select id="fl-project">
+          <option value="">${t('noTag')}</option>${activeProjects().map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div>
+        <div class="grow"><label>${t('teamLabel')}</label>${teamSelectHtml('fl-team')}</div>
+      </div>
+      <div class="drop" id="drop">${t('dropText')}<input type="file" id="fl-input" hidden></div></div>`
       : `<div class="card muted">${t('noFilesCap')}</div>`}
-    <h2>${t('filesHeading')}</h2>
-    ${files.length ? files.map(f => `<div class="card row" data-magic="file:${f.id}"><div class="grow"><b>${esc(f.name)}</b>
-      ${f.project_name ? `<span class="pill">${esc(f.project_name)}</span>` : ''}
-      <div class="muted">${(f.size / 1024).toFixed(1)} KB · ${esc(f.uploaded_by || '')} · ${fmtDate(f.created_at)}</div>
+    ${teamFilterHtml(fileTeam, 'fileTeam')}
+    <div class="row wrap file-toolbar">
+      <h2 class="grow">${t('filesHeading')} <span class="muted file-count">${t('filesCount', { n: visible.length })}</span></h2>
+      <input id="fl-search" type="search" placeholder="${t('filesSearchPh')}" value="${esc(fileQuery)}">
+      <select id="fl-sort">
+        ${sortOpt('new', 'filesSortNew')}${sortOpt('old', 'filesSortOld')}${sortOpt('name', 'filesSortName')}
+        ${sortOpt('sizeDesc', 'filesSortSizeDesc')}${sortOpt('sizeAsc', 'filesSortSizeAsc')}${sortOpt('team', 'filesSortTeam')}
+      </select>
+      <div class="file-view-toggle" role="group">
+        <button class="${fileView === 'grid' ? 'on' : ''}" onclick="setFileView('grid')">${t('filesViewGrid')}</button>
+        <button class="${fileView === 'list' ? 'on' : ''}" onclick="setFileView('list')">${t('filesViewList')}</button>
+      </div>
+    </div>
+    ${visible.length && fileView === 'grid' ? `<div class="file-grid">${visible.map(f => {
+      const syncPill = f.sync_status === 'pending' ? `<span class="pill amber">${t('fdSyncPending')}</span>`
+        : f.sync_status === 'synced' ? `<span class="pill green">${t('fdSyncSynced')}</span>` : '';
+      const thumb = (f.mime || '').startsWith('image/')
+        ? `<img class="file-thumb-img" src="/api/files/${f.id}/download?inline=1" alt="" loading="lazy">`
+        : `<span class="file-thumb-ext">${esc(fileExt(f.name))}</span>`;
+      return `<div class="card file-card" data-magic="file:${f.id}">
+        ${canUpload ? `<a class="file-thumb" href="/api/files/${f.id}/download">${thumb}</a>`
+          : `<div class="file-thumb">${thumb}</div>`}
+        <div class="file-card-body">
+          <b class="file-card-name" title="${esc(f.name)}">${esc(f.name)}</b>
+          <div class="file-card-pills">${f.project_name ? `<span class="pill">${esc(f.project_name)}</span>` : ''}${teamBadge(f)}${syncPill}</div>
+          <div class="muted file-card-meta">${fmtSize(f.size || 0)} · ${esc(f.uploaded_by || '')}<br>${fmtDate(f.created_at)}</div>
+          <div data-backlinks="file:${f.id}"></div>
+          ${canUpload ? `<a class="btn light small file-card-dl" href="/api/files/${f.id}/download">${t('download')}</a>` : ''}
+        </div></div>`; }).join('')}</div>`
+    : visible.length ? visible.map(f => `<div class="card row file-row" data-magic="file:${f.id}">
+      <span class="file-ext">${esc(fileExt(f.name))}</span>
+      <div class="grow"><b>${esc(f.name)}</b>
+      ${f.project_name ? `<span class="pill">${esc(f.project_name)}</span>` : ''} ${teamBadge(f)}
+      ${f.sync_status === 'pending' ? `<span class="pill amber">${t('fdSyncPending')}</span>`
+        : f.sync_status === 'synced' ? `<span class="pill green">${t('fdSyncSynced')}</span>` : ''}
+      <div class="muted">${fmtSize(f.size || 0)} · ${esc(f.uploaded_by || '')} · ${fmtDate(f.created_at)}</div>
       <div data-backlinks="file:${f.id}"></div></div>
       ${canUpload ? `<a class="btn light small" href="/api/files/${f.id}/download">${t('download')}</a>` : ''}</div>`).join('')
-      : `<div class="card muted">${t('noFiles')}</div>`}`;
+      : `<div class="card muted">${fileQuery ? t('filesNoMatch') : t('noFiles')}</div>`}`;
+  $('#fl-sort').onchange = (e) => { fileSort = e.target.value; render(); };
+  const search = $('#fl-search');
+  search.oninput = () => { fileQuery = search.value;
+    clearTimeout(search._deb); search._deb = setTimeout(() => {
+      const pos = search.selectionStart; render().then(() => {
+        const el = $('#fl-search'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
+    }, 250); };
   if (canUpload) {
     const drop = $('#drop'), input = $('#fl-input');
     drop.onclick = () => input.click();
@@ -3914,7 +4308,7 @@ function uploadFile(file) {
   const reader = new FileReader();
   reader.onload = async () => {
     try { await api('/api/files', { method: 'POST', body: { name: file.name, mime: file.type,
-        projectId: $('#fl-project').value ? Number($('#fl-project').value) : null,
+        projectId: $('#fl-project').value ? Number($('#fl-project').value) : null, teamId: teamSelectValue('fl-team'),
         contentBase64: reader.result.split(',')[1] } });
       toast(t('uploadedToast')); render(); } catch (e) { toast(errText(e)); }
   };
@@ -3923,7 +4317,7 @@ function uploadFile(file) {
 
 
 // ---------- archive (보관함) ----------
-let archiveStatus = 'unused', archiveKind = 'all', archiveProject = '', archiveQuery = '';
+let archiveStatus = 'unused', archiveKind = 'all', archiveProject = '', archiveTeam = '', archiveQuery = '';
 const archiveKindLabel = (k) => ({ social: t('archiveKindSocial'), blog: t('archiveKindBlog'),
   article: t('archiveKindArticle'), image: t('archiveKindImage'), other: t('archiveKindOther') }[k] || k);
 const archiveStatusLabel = (st) => ({ unused: t('archiveStatusUnused'), used: t('archiveStatusUsed'),
@@ -3935,6 +4329,7 @@ async function vArchive() {
   if (archiveStatus !== 'all') q.set('status', archiveStatus);
   if (archiveKind !== 'all') q.set('kind', archiveKind);
   if (archiveProject) q.set('project_id', archiveProject);
+  if (archiveTeam) q.set('team_id', archiveTeam);
   if (archiveQuery) q.set('q', archiveQuery);
   const { items, counts } = await api('/api/archive?' + q);
   const { files } = await api('/api/files').catch(() => ({ files: [] }));
@@ -3957,6 +4352,7 @@ async function vArchive() {
       <input style="max-width:260px" placeholder="${t('archiveSearchPh')}" value="${esc(archiveQuery)}"
         onchange="archiveQuery=this.value;render()">
     </div>
+    ${teamFilterHtml(archiveTeam, 'archiveTeam')}
     ${canWrite() ? `<div class="card"><b>${t('archiveAdd')}</b>
       <label>${t('titleLabel')}</label><input id="ar-title">
       <div class="row wrap"><div class="grow"><label>${t('archiveKindLabel')}</label>
@@ -3964,7 +4360,8 @@ async function vArchive() {
           `<option value="${k}">${archiveKindLabel(k)}</option>`).join('')}</select></div>
       <div class="grow"><label>${t('projectTagLabel')}</label>
         <select id="ar-project"><option value="">${t('noTag')}</option>
-        ${activeProjects().map(pr => `<option value="${pr.id}">${esc(pr.name)}</option>`).join('')}</select></div></div>
+        ${activeProjects().map(pr => `<option value="${pr.id}">${esc(pr.name)}</option>`).join('')}</select></div>
+      <div class="grow"><label>${t('teamLabel')}</label>${teamSelectHtml('ar-team')}</div></div>
       <label>${t('archiveBodyLabel')}</label><textarea id="ar-body" style="min-height:120px"></textarea>${magicBtn('ar-body')}
       <label>${t('archiveFileLabel')}</label>
       <select id="ar-file"><option value="">${t('archiveNoFile')}</option>
@@ -3995,7 +4392,7 @@ function archiveCard(it, open) {
       <span class="pill dark">${archiveKindLabel(it.kind)}</span>
       <span class="pill ${it.status === 'unused' ? 'amber' : it.status === 'used' ? 'green' : ''}">${archiveStatusLabel(it.status)}</span>
       ${it.is_test ? `<span class="pill red">${t('archiveTestPill')}</span>` : ''}
-      ${it.project_name ? `<span class="pill">${esc(it.project_name)}</span>` : ''}
+      ${it.project_name ? `<span class="pill">${esc(it.project_name)}</span>` : ''} ${teamBadge(it)}
       <div class="muted">${t('archiveByMeta', { author: esc(it.created_by || ''), date: fmtDate(it.created_at) })}</div>
     </div></div>
     ${it.body ? (open || it.body.length <= 300
@@ -4035,7 +4432,7 @@ async function addArchive() {
     const up = $('#ar-upload').files[0];
     if (up) fileId = await uploadArchiveFile(up);
     await api('/api/archive', { method: 'POST', body: { title: $('#ar-title').value,
-      kind: $('#ar-kind').value, body: $('#ar-body').value,
+      kind: $('#ar-kind').value, body: $('#ar-body').value, teamId: teamSelectValue('ar-team'),
       projectId: $('#ar-project').value ? Number($('#ar-project').value) : null,
       fileId, sourceRef: $('#ar-source').value } });
     toast(t('archiveSavedToast')); viewArg = null; render();
@@ -4055,7 +4452,8 @@ async function editArchive(id) {
         `<option value="${k}" ${item.kind === k ? 'selected' : ''}>${archiveKindLabel(k)}</option>`).join('')}</select></div>
     <div class="grow"><label>${t('projectTagLabel')}</label>
       <select id="ae-project"><option value="">${t('noTag')}</option>
-      ${projectsCache.filter(pr => !pr.archived_at || item.project_id === pr.id).map(pr => `<option value="${pr.id}" ${item.project_id === pr.id ? 'selected' : ''}>${esc(pr.name)}</option>`).join('')}</select></div></div>
+      ${projectsCache.filter(pr => !pr.archived_at || item.project_id === pr.id).map(pr => `<option value="${pr.id}" ${item.project_id === pr.id ? 'selected' : ''}>${esc(pr.name)}</option>`).join('')}</select></div>
+    <div class="grow"><label>${t('teamLabel')}</label>${teamSelectHtml('ae-team', item.teamId ?? item.team_id ?? null)}</div></div>
     <label>${t('archiveBodyLabel')}</label><textarea id="ae-body" style="min-height:140px">${esc(item.body)}</textarea>${magicBtn('ae-body')}
     <label>${t('archiveFileLabel')}</label>
     <select id="ae-file"><option value="">${t('archiveNoFile')}</option>
@@ -4066,7 +4464,7 @@ async function editArchive(id) {
 }
 async function saveArchive(id) {
   try { await api('/api/archive/' + id, { method: 'PUT', body: { title: $('#ae-title').value,
-      kind: $('#ae-kind').value, body: $('#ae-body').value,
+      kind: $('#ae-kind').value, body: $('#ae-body').value, teamId: teamSelectValue('ae-team'),
       projectId: $('#ae-project').value ? Number($('#ae-project').value) : null,
       fileId: $('#ae-file').value ? Number($('#ae-file').value) : null,
       sourceRef: $('#ae-source').value } });
@@ -4330,8 +4728,9 @@ async function skipOnboarding() {
 // ---------- settings ----------
 async function vSettings() {
   const base = serverBase();
-  let demoTotal = 0;
+  let demoTotal = 0, fd = null;
   if (isAdmin()) { try { demoTotal = (await api('/api/admin/demo')).demo.total; } catch {} }
+  if (isAdmin()) { try { fd = (await api('/api/admin/flashdrive')).flashdrive; } catch {} }
   $('#main').innerHTML = `<h1>${t('menuSettings')}</h1><p class="sub">${t('settingsSub')}</p>
     <div class="card settings-language"><div class="row wrap">
       <div class="grow"><b>${t('languageTitle')}</b><p class="muted">${t('languageBody')}</p></div>
@@ -4340,6 +4739,39 @@ async function vSettings() {
       <label>${t('avatar')}</label>${avatarPicker(me.avatar, 'admin-av')}
       <label>${t('name')}</label><input id="admin-name" value="${esc(me.name)}">
       <button class="btn" style="margin-top:12px" onclick="saveAdminProfile()">${t('save')}</button></div>
+    ${fd ? `<div class="card"><b>${t('fdTitle')}</b><p class="muted">${t('fdBody')}</p>
+      <label class="checkline"><input type="checkbox" id="fd-enabled"${fd.enabled ? ' checked' : ''}><span>${t('fdEnabled')}</span></label>
+      <label>${t('fdApiKey')}</label>
+      <input id="fd-key" type="password" autocomplete="off" placeholder="${esc(t('fdApiKeyPh'))}">
+      ${fd.hasApiKey ? `<p class="muted">${esc(t('fdApiKeySet', { masked: fd.apiKeyMasked }))}</p>
+        <label class="checkline"><input type="checkbox" id="fd-clear-key"><span>${t('fdClearKey')}</span></label>` : ''}
+      <label>${t('fdWorkspace')}</label><input id="fd-workspace" value="${esc(fd.workspace || '')}">
+      <label>${t('fdDrive')}</label><input id="fd-drive" value="${esc(fd.drive || '')}">
+      <label>${t('fdMountPath')}</label><input id="fd-mount" value="${esc(fd.mountPath || '')}">
+      <p class="muted">${t('fdStatus')}: <b>${esc(fdStatusLabel(fd.status))}</b>${fd.permission ? ' · ' + esc(fd.permission) : ''}${fd.lastError ? ' · ' + esc(fd.lastError) : ''}<br>
+        ${t('fdLastSync')}: ${fd.lastSyncAt ? fmtDate(fd.lastSyncAt) : t('fdNever')}</p>
+      <div id="fd-result"></div>
+      <button class="btn" style="margin-top:12px" onclick="saveFlashdrive()">${t('save')}</button>
+      <button class="btn light" style="margin-top:12px;margin-left:8px" onclick="testFlashdrive()">${t('fdTest')}</button>
+      <div style="margin-top:18px"><b>${t('fdGuideTitle')}</b>
+        <p class="muted" style="margin-bottom:4px">${t('fdGuideMac')}</p>
+        <pre id="fd-guide-mac" onclick="selectAllText(this)">${esc(['python3 -m venv ~/.flashdrive-venv',
+          'source ~/.flashdrive-venv/bin/activate',
+          'pip install --upgrade flashdrive-cli',
+          'flashdrive login --base-url https://api.flashdrive.space',
+          'flashdrive mount --at ~/FlashDrive'].join('\n'))}</pre>
+        <button class="btn light small" onclick="copyFrom('fd-guide-mac')">${t('copy')}</button>
+        <p class="muted">${t('fdGuideMacNote')}</p>
+        <p class="muted" style="margin-bottom:4px">${t('fdGuideWin')}</p>
+        <pre id="fd-guide-win" onclick="selectAllText(this)">${esc(['py -m venv %USERPROFILE%\\.flashdrive-venv',
+          '%USERPROFILE%\\.flashdrive-venv\\Scripts\\activate',
+          'pip install --upgrade flashdrive-cli',
+          'flashdrive login --base-url https://api.flashdrive.space',
+          `flashdrive upload ${t('fdGuideFilePath')} --wait`,
+          'flashdrive file list',
+          `flashdrive file get ${t('fdGuideDocId')} ${t('fdGuideSavePath')}`].join('\n'))}</pre>
+        <button class="btn light small" onclick="copyFrom('fd-guide-win')">${t('copy')}</button>
+        <p class="muted">${t('fdGuideWinNote')}</p></div></div>` : ''}
     <div class="card"><b>${t('demoData')}</b><p class="muted">${t('demoDataBody')}${demoTotal ? ' · ' + t('demoCount', { n: demoTotal }) : ''}</p>
       <button class="btn light" onclick="seedDemo()">${t('loadDemo')}</button>
       ${demoTotal ? `<button class="btn light" style="margin-left:8px" onclick="deleteDemo()">${t('demoDeleteBtn')}</button>` : ''}</div>`
@@ -4352,6 +4784,40 @@ async function vSettings() {
       <pre id="standing" onclick="selectAllText(this)">${esc(t('standingText', { base, name: myAgent()?.name || '', handle: myAgent()?.handle || '' }))}</pre>
       <button class="btn light small" onclick="copyFrom('standing')">${t('copy')}</button></div>` : ''}`;
   if (isAdmin()) $('#admin-av').dataset.value = me.avatar;
+}
+function fdStatusLabel(s) {
+  return { off: t('fdStatusOff'), no_key: t('fdStatusNoKey'),
+    not_connected: t('fdStatusNotConnected'), connected: t('fdStatusConnected'),
+    error: t('fdStatusError') }[s] || s;
+}
+async function saveFlashdrive() {
+  try {
+    await api('/api/admin/flashdrive', { method: 'PUT', body: {
+      enabled: $('#fd-enabled').checked,
+      apiKey: $('#fd-key').value.trim() || undefined,
+      clearApiKey: !!$('#fd-clear-key')?.checked,
+      workspace: $('#fd-workspace').value, drive: $('#fd-drive').value,
+      mountPath: $('#fd-mount').value } });
+    toast(t('savedToast')); render();
+  } catch (e) { toast(errText(e)); }
+}
+async function testFlashdrive() {
+  const box = $('#fd-result');
+  if (box) box.innerHTML = `<p class="muted">${t('fdTesting')}</p>`;
+  try {
+    // Save first so the test uses what is on screen (new key included).
+    await api('/api/admin/flashdrive', { method: 'PUT', body: {
+      enabled: $('#fd-enabled').checked,
+      apiKey: $('#fd-key').value.trim() || undefined,
+      clearApiKey: !!$('#fd-clear-key')?.checked,
+      workspace: $('#fd-workspace').value, drive: $('#fd-drive').value,
+      mountPath: $('#fd-mount').value } });
+    const r = await api('/api/admin/flashdrive/test', { method: 'POST' });
+    if (box) box.innerHTML = r.ok
+      ? `<p><span class="pill green">${esc(t('fdTestOk', { permission: r.permission || '-' }))}</span></p>`
+      : `<p><span class="pill red">${esc(t('fdTestFail', { error: r.error || fdStatusLabel(r.status) }))}</span></p>`;
+    setTimeout(render, 1200);
+  } catch (e) { toast(errText(e)); }
 }
 async function saveAdminProfile() {
   const r = await api('/api/admin/profile', { method: 'PUT', body: { name: $('#admin-name').value, avatar: $('#admin-av').dataset.value } });

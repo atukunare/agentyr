@@ -1,6 +1,7 @@
 // End-to-end smoke test: boots the server on a temp port/data dir and
 // asserts the full pairing -> work flow. Run: node scripts/smoke-test.mjs
 import { spawn } from 'node:child_process';
+import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,8 +30,21 @@ async function req(method, p, { token, cookie, body, headers, redirect } = {}) {
     cacheControl: r.headers.get('cache-control') || '' };
 }
 
+// Mock FlashDrive API for the connection-test checks.
+const fdMock = http.createServer((req, res) => {
+  const ok = req.url === '/v1/sdk/context' &&
+    req.headers.authorization === 'Bearer fd-test-key-1234' &&
+    /^agentyr\//.test(req.headers['flashdrive-client'] || '');
+  res.writeHead(ok ? 200 : 401, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(ok
+    ? { workspace_id: 'ws-1', permission: 'read_write', default_drive_id: 'drv-1' }
+    : { error: { code: 'invalid_credentials', message: 'bad key' } }));
+});
+await new Promise(r => fdMock.listen(18990, '127.0.0.1', r));
 const server = spawn('node', ['server.js'], { cwd: root, env: { ...process.env,
-  PORT: String(PORT), DATA_DIR: dataDir, ADMIN_PASSWORD: 'test-password' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  PORT: String(PORT), DATA_DIR: dataDir, ADMIN_PASSWORD: 'test-password',
+  FLASHDRIVE_API_BASE: 'http://127.0.0.1:18990', FLASHDRIVE_SYNC_ALLOW_UNMOUNTED: '1',
+  FLASHDRIVE_IMPORT_MIN_AGE_MS: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
 server.stderr.on('data', d => process.stderr.write('[server] ' + d));
 try {
   for (let i = 0; i < 50; i++) {
@@ -63,6 +77,84 @@ try {
   check('admin memo persists', r.json.memo === '결정 대기 먼저 확인');
   r = await req('GET', '/api/admin/memo');
   check('admin memo requires admin login', r.status === 401);
+
+  // FlashDrive settings (admin only, key masked, connection test)
+  r = await req('GET', '/api/admin/flashdrive');
+  check('flashdrive settings require admin login', r.status === 401);
+  r = await req('GET', '/api/admin/flashdrive', { cookie: admin });
+  check('flashdrive starts off with no key and a default mount path',
+    r.status === 200 && r.json.flashdrive.enabled === false &&
+    r.json.flashdrive.hasApiKey === false && r.json.flashdrive.status === 'off' &&
+    r.json.flashdrive.mountPath.endsWith('flashdrive'), JSON.stringify(r.json));
+  r = await req('POST', '/api/admin/flashdrive/test', { cookie: admin });
+  check('flashdrive test without key -> no_key', r.status === 200 && r.json.ok === false && r.json.status === 'no_key');
+  r = await req('PUT', '/api/admin/flashdrive', { cookie: admin,
+    body: { enabled: true, apiKey: 'fd-test-key-1234', workspace: 'Default', drive: 'Default drive' } });
+  check('flashdrive key saved masked, raw key never returned',
+    r.status === 200 && r.json.flashdrive.hasApiKey === true &&
+    r.json.flashdrive.apiKeyMasked === '••••1234' &&
+    !JSON.stringify(r.json).includes('fd-test-key'), JSON.stringify(r.json));
+  r = await req('POST', '/api/admin/flashdrive/test', { cookie: admin });
+  check('flashdrive connection test succeeds against API',
+    r.status === 200 && r.json.ok === true && r.json.permission === 'read_write' &&
+    r.json.flashdrive.status === 'connected' && r.json.flashdrive.workspaceId === 'ws-1',
+    JSON.stringify(r.json));
+  r = await req('POST', '/api/files', { cookie: admin,
+    body: { name: 'fd.txt', mime: 'text/plain', contentBase64: Buffer.from('hi').toString('base64') } });
+  check('upload while flashdrive on is marked sync pending',
+    r.status === 201 && r.json.syncStatus === 'pending' && r.json.flashdrive.enabled === true,
+    JSON.stringify(r.json));
+  r = await req('POST', '/api/admin/flashdrive/sync', { cookie: admin });
+  check('flashdrive sync copies pending file into mount folder',
+    r.status === 200 && r.json.ok === true && !!r.json.flashdrive.lastSyncAt &&
+    fs.existsSync(path.join(dataDir, 'flashdrive', 'agentyr-files')) &&
+    fs.readdirSync(path.join(dataDir, 'flashdrive', 'agentyr-files'))
+      .some(n => n.endsWith('-fd.txt')),
+    JSON.stringify(r.json).slice(0, 300));
+  r = await req('GET', '/api/files', { cookie: admin });
+  check('file list exposes flashdrive status line data + synced file',
+    r.json.flashdrive.enabled === true && r.json.flashdrive.status === 'connected' &&
+    !!r.json.flashdrive.lastSyncAt &&
+    r.json.files.some(f => f.name === 'fd.txt' && f.sync_status === 'synced' && !!f.flashdrive_synced_at),
+    JSON.stringify(r.json).slice(0, 300));
+  // reverse sync: a file dropped into the drive (outside agentyr-files/)
+  // is registered into the library, once, keyed by its relative path.
+  const fdMount = path.join(dataDir, 'flashdrive');
+  fs.mkdirSync(path.join(fdMount, 'from-mac'), { recursive: true });
+  fs.writeFileSync(path.join(fdMount, 'from-mac', 'hello.txt'), 'from mac');
+  fs.writeFileSync(path.join(fdMount, '.DS_Store'), 'junk');
+  fs.writeFileSync(path.join(fdMount, 'half.part'), 'junk');
+  r = await req('POST', '/api/admin/flashdrive/sync', { cookie: admin });
+  check('flashdrive reverse sync imports drive file into library',
+    r.status === 200 && r.json.imported === 1, JSON.stringify(r.json).slice(0, 300));
+  r = await req('GET', '/api/files', { cookie: admin });
+  const importedFile = r.json.files.find(f => f.name === 'hello.txt');
+  check('imported file listed as FlashDrive upload, synced, with source path',
+    !!importedFile && importedFile.uploaded_by === 'FlashDrive' &&
+    importedFile.sync_status === 'synced' &&
+    importedFile.flashdrive_source_path === 'from-mac/hello.txt' &&
+    !r.json.files.some(f => f.name === '.DS_Store' || f.name === 'half.part'),
+    JSON.stringify(r.json.files).slice(0, 400));
+  r = await req('POST', '/api/admin/flashdrive/sync', { cookie: admin });
+  check('reverse sync re-scan registers nothing twice (incl. outbound copies)',
+    r.status === 200 && r.json.imported === 0 && r.json.synced === 0, JSON.stringify(r.json));
+  fs.writeFileSync(path.join(fdMount, 'from-mac', 'hello.txt'), 'from mac, edited longer');
+  r = await req('POST', '/api/admin/flashdrive/sync', { cookie: admin });
+  const r2 = await req('GET', '/api/files', { cookie: admin });
+  check('edited drive file refreshes the same library record, no duplicate',
+    r.json.imported === 1 &&
+    r2.json.files.filter(f => f.name === 'hello.txt').length === 1 &&
+    r2.json.files.find(f => f.name === 'hello.txt').size === 23,
+    JSON.stringify(r2.json.files).slice(0, 400));
+  r = await req('PUT', '/api/admin/flashdrive', { cookie: admin, body: { apiKey: 'wrong-key-9999' } });
+  r = await req('POST', '/api/admin/flashdrive/test', { cookie: admin });
+  check('flashdrive connection test failure -> error status',
+    r.status === 200 && r.json.ok === false && r.json.status === 'error' &&
+    r.json.flashdrive.status === 'error', JSON.stringify(r.json));
+  r = await req('PUT', '/api/admin/flashdrive', { cookie: admin, body: { enabled: false, clearApiKey: true } });
+  check('flashdrive key cleared and disabled',
+    r.json.flashdrive.enabled === false && r.json.flashdrive.hasApiKey === false &&
+    r.json.flashdrive.status === 'off', JSON.stringify(r.json));
 
   // create two agents
   // Admin decides only name + handle; role/avatar/capabilities in the create
@@ -171,7 +263,7 @@ try {
   check('first agent active -> first-run onboarding done, not forced again',
     r.json.onboarding.done === true && r.json.onboarding.needed === false);
   r = await req('GET', '/api/check', { token: tok1 });
-  check('active agent /api/check ok with hasNewWork', r.status === 200 && 'hasNewWork' in r.json);
+  check('active agent /api/check ok with hasNewWork + flashdrive flag only', r.status === 200 && 'hasNewWork' in r.json && r.json.flashdrive.enabled === false && !JSON.stringify(r.json.flashdrive).includes('key'));
 
   // web-login path for agent2
   r = await req('POST', '/api/agent/login', { body: { token: tok2 } });
@@ -1166,6 +1258,205 @@ try {
     r.json.agent.checkCadence?.observedGapMinutes >= 0.5 &&
     r.json.agent.checkCadence?.observedGapMinutes <= 2 &&
     r.json.agent.checkCadence?.differs === true, JSON.stringify(r.json.agent.checkCadence));
+
+  // teams: departments + single-job slots (admin edits, agents read)
+  r = await req('GET', '/api/teams', { cookie: admin });
+  check('teams start empty on fresh DB (seed handles absent at boot)',
+    r.status === 200 && Array.isArray(r.json.teams) && r.json.teams.length === 0);
+  r = await req('POST', '/api/teams', { token: tok1, body: { name: '리서치' } });
+  check('agent cannot create team', r.status === 401);
+  r = await req('POST', '/api/teams', { cookie: admin, body: { name: '리서치', approval: '승인 없음' } });
+  check('admin creates team with approval line + direct link',
+    r.status === 201 && r.json.team.name === '리서치' && r.json.team.approval === '승인 없음' &&
+    r.json.team.path === '/#/teams/' + r.json.team.id && r.json.team.url.endsWith(r.json.team.path) &&
+    r.json.team.memberCount === 0 && r.json.team.leader === null, JSON.stringify(r.json));
+  const teamId = r.json.team.id;
+  const pickleId = (await req('GET', '/api/agents', { cookie: admin })).json.agents
+    .find(a => a.handle === 'pickle').id;
+  r = await req('POST', `/api/teams/${teamId}/slots`, { cookie: admin,
+    body: { title: '후보 수집', agentId: pickleId } });
+  check('slot created with owner agent (agents array + legacy agent)', r.status === 201 &&
+    r.json.team.slots.length === 1 && r.json.team.slots[0].agent.handle === 'pickle' &&
+    r.json.team.slots[0].agents.map(a => a.handle).join(',') === 'pickle' &&
+    r.json.team.memberCount === 1, JSON.stringify(r.json));
+  const slotId = r.json.slotId;
+  r = await req('POST', `/api/teams/${teamId}/slots`, { cookie: admin, body: { title: '미배정 칸' } });
+  check('unassigned slot allowed', r.status === 201 &&
+    r.json.team.slots.some(x => x.title === '미배정 칸' && x.agent === null &&
+      Array.isArray(x.agents) && x.agents.length === 0));
+  const emptySlotId = r.json.slotId;
+  r = await req('POST', `/api/teams/${teamId}/slots`, { cookie: admin,
+    body: { title: '없는 에이전트', agentId: 99999 } });
+  check('slot with unknown agent rejected', r.status === 400);
+  r = await req('GET', '/api/teams', { token: tok1 });
+  check('agent can read teams', r.status === 200 && r.json.teams.length === 1 &&
+    r.json.teams[0].slots[0].agent.lastCheckedAt !== undefined);
+  r = await req('PUT', '/api/teams/' + teamId, { cookie: admin, body: { leaderAgentId: pickleId } });
+  check('team leader set + counted once in members', r.status === 200 &&
+    r.json.team.leader.handle === 'pickle' && r.json.team.memberCount === 1, JSON.stringify(r.json));
+  r = await req('PUT', '/api/teams/' + teamId, { cookie: admin, body: { leaderAgentId: 99999 } });
+  check('team leader unknown agent rejected', r.status === 400);
+  r = await req('GET', '/api/check', { token: tok1 });
+  check('check carries my team slots with leader info', r.status === 200 &&
+    r.json.pending.teamSlots.some(x => x.title === '후보 수집' && x.teamName === '리서치' &&
+      x.isLeader === true && x.leaderHandle === 'pickle'));
+  r = await req('PUT', `/api/teams/${teamId}/slots/${slotId}`, { cookie: admin,
+    body: { title: '후보 수집·정리', agentId: null } });
+  check('slot edit + unassign', r.status === 200 &&
+    r.json.team.slots.find(x => x.id === slotId).title === '후보 수집·정리' &&
+    r.json.team.slots.find(x => x.id === slotId).agent === null);
+  // several agents share one slot; the leader splits the work
+  r = await req('PUT', `/api/teams/${teamId}/slots/${slotId}`, { cookie: admin,
+    body: { agentIds: [pickleId, agent2, pickleId] } });
+  check('slot shared by two agents (deduped, agent = first, members distinct)',
+    r.status === 200 &&
+    r.json.team.slots.find(x => x.id === slotId).agents.map(a => a.handle).join(',') === 'pickle,dot' &&
+    r.json.team.slots.find(x => x.id === slotId).agent.handle === 'pickle' &&
+    r.json.team.memberCount === 2, JSON.stringify(r.json.team));
+  r = await req('GET', '/api/check', { token: tok2 });
+  check('check carries shared slot for the second owner too', r.status === 200 &&
+    r.json.pending.teamSlots.some(x => x.id === slotId && x.teamName === '리서치'));
+  r = await req('PUT', `/api/teams/${teamId}/slots/${slotId}`, { cookie: admin,
+    body: { agentIds: [pickleId, 99999] } });
+  check('slot agentIds with unknown agent rejected', r.status === 400);
+  r = await req('PUT', `/api/teams/${teamId}/slots/${slotId}`, { cookie: admin,
+    body: { agentIds: 'pickle' } });
+  check('slot agentIds non-array rejected', r.status === 400);
+  r = await req('GET', '/api/teams', { cookie: admin });
+  check('rejected slot edits leave owners unchanged',
+    r.json.teams[0].slots.find(x => x.id === slotId).agents.length === 2);
+  r = await req('POST', `/api/teams/${teamId}/slots`, { cookie: admin,
+    body: { title: '공동 칸', agentIds: [agent2, pickleId] } });
+  check('slot created with agentIds array', r.status === 201 &&
+    r.json.team.slots.find(x => x.id === r.json.slotId).agents.map(a => a.handle).join(',') === 'dot,pickle' &&
+    r.json.team.memberCount === 2, JSON.stringify(r.json.team));
+  const sharedSlotId = r.json.slotId;
+  r = await req('PUT', `/api/teams/${teamId}/slots/${sharedSlotId}`, { cookie: admin,
+    body: { agentIds: [] } });
+  check('slot agentIds empty = unassigned', r.status === 200 &&
+    r.json.team.slots.find(x => x.id === sharedSlotId).agent === null &&
+    r.json.team.slots.find(x => x.id === sharedSlotId).agents.length === 0);
+  await req('DELETE', `/api/teams/${teamId}/slots/${sharedSlotId}`, { cookie: admin });
+  r = await req('PUT', `/api/teams/${teamId}/slots/${slotId}`, { cookie: admin,
+    body: { agentId: agent2 } });
+  check('legacy single agentId still accepted', r.status === 200 &&
+    r.json.team.slots.find(x => x.id === slotId).agents.map(a => a.handle).join(',') === 'dot' &&
+    r.json.team.slots.find(x => x.id === slotId).agent.handle === 'dot');
+  r = await req('PUT', `/api/teams/${teamId}/slots/${slotId}`, { cookie: admin,
+    body: { title: '후보 수집·정리' } });
+  check('slot title-only edit keeps owners', r.status === 200 &&
+    r.json.team.slots.find(x => x.id === slotId).agents.map(a => a.handle).join(',') === 'dot');
+  await req('PUT', `/api/teams/${teamId}/slots/${slotId}`, { cookie: admin,
+    body: { agentIds: [pickleId, agent2] } });
+  r = await req('PUT', '/api/teams/' + teamId, { cookie: admin, body: { approval: '가격과 제안 조건', leaderAgentId: null } });
+  check('team approval edit + leader clear', r.status === 200 && r.json.team.approval === '가격과 제안 조건' &&
+    r.json.team.name === '리서치' && r.json.team.leader === null);
+  // team tag site-wide: threads/meetings/wiki/archive/files + dashboard
+  await req('PUT', '/api/teams/' + teamId, { cookie: admin, body: { leaderAgentId: pickleId } });
+  r = await req('POST', '/api/threads', { cookie: admin,
+    body: { projectId: proj, title: '팀 스레드', teamId } });
+  check('thread created with team tag', r.status === 201 && r.json.teamId === teamId &&
+    r.json.team.name === '리서치' && r.json.team.leaderHandle === 'pickle', JSON.stringify(r.json));
+  const teamThreadId = r.json.id;
+  r = await req('POST', '/api/threads', { cookie: admin,
+    body: { projectId: proj, title: '없는 팀', teamId: 99999 } });
+  check('thread with unknown team rejected', r.status === 400);
+  r = await req('GET', '/api/threads?team_id=' + teamId, { cookie: admin });
+  check('thread list team filter + team info', r.status === 200 &&
+    r.json.threads.some(x => x.id === teamThreadId && x.teamId === teamId && x.team.name === '리서치') &&
+    r.json.threads.every(x => x.teamId === teamId));
+  r = await req('GET', '/api/check', { token: tok1 });
+  check('team leader notified of team thread', r.status === 200 &&
+    r.json.pending.notices.some(n => n.title.includes('팀 스레드')));
+  check('team-only thread appears in leader check as assigned',
+    r.json.pending.assignedThreads.some(x => x.id === teamThreadId && x.viaTeamLeader === true &&
+      x.assignees.length === 0 && x.teamId === teamId), JSON.stringify(r.json.pending.assignedThreads));
+  r = await req('GET', '/api/check', { token: tok2 });
+  check('team-only thread not in member check',
+    !r.json.pending.assignedThreads.some(x => x.id === teamThreadId));
+  r = await req('PUT', '/api/threads/' + teamThreadId, { token: tok2, body: { assigneeAgentIds: [agent2] } });
+  check('non-leader agent cannot assign thread members', r.status === 403);
+  r = await req('PUT', '/api/threads/' + teamThreadId, { token: tok1, body: { assigneeAgentIds: [agent2] } });
+  check('team leader assigns member to team thread', r.status === 200 &&
+    r.json.thread.assignees.map(a => a.handle).join(',') === 'dot', JSON.stringify(r.json));
+  r = await req('GET', '/api/check', { token: tok2 });
+  check('assigned member now sees thread in check',
+    r.json.pending.assignedThreads.some(x => x.id === teamThreadId && x.viaTeamLeader === false));
+  r = await req('PUT', '/api/threads/' + teamThreadId, { token: tok1, body: { assigneeAgentIds: [] } });
+  check('team leader can clear assignees back to team-only', r.status === 200 &&
+    r.json.thread.assignees.length === 0);
+  r = await req('GET', '/api/agents/' + pickleId + '/work', { token: tok1 });
+  check('leader work view includes team-only thread',
+    r.json.work.threads.some(x => x.id === teamThreadId));
+  r = await req('PUT', '/api/threads/' + teamThreadId, { token: tok2, body: { teamId: null } });
+  check('agent can clear thread team (team-only edit)', r.status === 200 && r.json.thread.teamId === null);
+  r = await req('PUT', '/api/threads/' + teamThreadId, { token: tok2, body: { teamId } });
+  check('agent can set thread team', r.status === 200 && r.json.thread.team.name === '리서치');
+  await req('POST', `/api/threads/${teamThreadId}/flag-decision`, { cookie: admin,
+    body: { question: '팀 결정 질문' } });
+  r = await req('POST', '/api/meetings', { cookie: admin, body: { title: '팀 회의',
+    meetingAt: new Date(Date.now() + 3600000).toISOString(), teamId } });
+  check('meeting team preset invites whole department incl. shared-slot owners',
+    r.status === 201 &&
+    r.json.meeting.teamId === teamId && r.json.meeting.team.name === '리서치' &&
+    r.json.meeting.attendees.some(a => a.id === pickleId) &&
+    r.json.meeting.attendees.some(a => a.id === agent2), JSON.stringify(r.json.meeting));
+  r = await req('GET', '/api/meetings?team_id=' + teamId, { cookie: admin });
+  check('meeting list team filter', r.status === 200 && r.json.meetings.length >= 1 &&
+    r.json.meetings.every(m => m.teamId === teamId));
+  r = await req('POST', '/api/wiki/docs', { token: tok1,
+    body: { title: '팀 위키', body: '본문', teamId } });
+  check('wiki doc created with team tag', r.status === 201 && r.json.team.name === '리서치');
+  const teamDocId = r.json.id;
+  r = await req('POST', '/api/wiki/tasks', { cookie: admin,
+    body: { agentId: pickleId, docIds: [teamDocId], memo: '정리', teamId } });
+  check('wiki task created with team tag', r.status === 201 && r.json.teamId === teamId);
+  r = await req('GET', '/api/wiki?team_id=' + teamId, { cookie: admin });
+  check('wiki team filter + badges data', r.status === 200 &&
+    r.json.docs.some(d => d.id === teamDocId && d.team.name === '리서치') &&
+    r.json.tasks.some(t => t.teamId === teamId && t.team.name === '리서치'));
+  r = await req('PUT', '/api/wiki/docs/' + teamDocId, { token: tok1, body: { teamId: null } });
+  check('wiki doc team clear', r.status === 200 && r.json.doc.teamId === null);
+  await req('PUT', '/api/wiki/docs/' + teamDocId, { token: tok1, body: { teamId } });
+  r = await req('POST', '/api/archive', { token: tok1,
+    body: { title: '팀 보관', kind: 'social', body: '문구 전문', teamId } });
+  check('archive item created with team tag', r.status === 201 && r.json.team.name === '리서치');
+  const teamArchiveId = r.json.id;
+  r = await req('GET', '/api/archive?team_id=' + teamId, { cookie: admin });
+  check('archive team filter', r.status === 200 &&
+    r.json.items.some(x => x.id === teamArchiveId && x.team.name === '리서치') &&
+    r.json.items.every(x => x.teamId === teamId));
+  r = await req('PUT', '/api/archive/' + teamArchiveId, { token: tok2, body: { teamId: null } });
+  check('agent archive team-only retag', r.status === 200 && r.json.item.teamId === null);
+  r = await req('PUT', '/api/archive/' + teamArchiveId, { token: tok2, body: { status: 'used' } });
+  check('agent archive status edit still blocked', r.status === 401);
+  await req('PUT', '/api/archive/' + teamArchiveId, { cookie: admin, body: { teamId } });
+  r = await req('POST', '/api/files', { token: tok1, body: { name: 'team.txt',
+    mime: 'text/plain', teamId, contentBase64: Buffer.from('team file').toString('base64') } });
+  check('file uploaded with team tag', r.status === 201 && r.json.team.name === '리서치');
+  const teamFileId = r.json.id;
+  r = await req('GET', '/api/files?team_id=' + teamId, { cookie: admin });
+  check('file team filter', r.status === 200 &&
+    r.json.files.some(f => f.id === teamFileId && f.team.name === '리서치') &&
+    r.json.files.every(f => f.teamId === teamId));
+  r = await req('GET', '/api/dashboard', { cookie: admin });
+  check('dashboard team summaries + decision team', r.status === 200 &&
+    r.json.teamSummaries.some(tm => tm.id === teamId && tm.leader.handle === 'pickle' &&
+      tm.activeThreads >= 1 && tm.decisionPending >= 1) &&
+    r.json.decisionThreads.some(x => x.id === teamThreadId && x.team.name === '리서치'),
+    JSON.stringify(r.json.teamSummaries));
+  // keep later unused-archive counts unchanged
+  await req('PUT', '/api/archive/' + teamArchiveId, { cookie: admin, body: { status: 'used' } });
+
+  r = await req('DELETE', `/api/teams/${teamId}/slots/${emptySlotId}`, { cookie: admin });
+  check('slot delete', r.status === 200 && r.json.ok === true);
+  r = await req('DELETE', '/api/teams/' + teamId, { cookie: admin });
+  check('team delete removes slots too', r.status === 200 &&
+    (await req('GET', '/api/teams', { cookie: admin })).json.teams.length === 0);
+  r = await req('GET', '/api/threads/' + teamThreadId, { cookie: admin });
+  check('team delete unlinks work items, keeps them', r.status === 200 &&
+    r.json.thread.teamId === null && r.json.thread.team === null);
+
   r = await req('GET', '/api/agents', { cookie: admin });
   check('agent list carries check cadence for tiles',
     r.json.agents.every(a => a.checkCadence && 'declaredMinutes' in a.checkCadence));
@@ -1574,6 +1865,13 @@ try {
     appJs.includes('에이전트 멘션') && appJs.includes("'ArrowDown'") &&
     appJs.includes("'Escape'") && appJs.includes('pointerdown') &&
     appJs.includes("addEventListener('input'"));
+  check('team slot multi-owner UI + leader-split prompt line (KO/EN)',
+    appJs.includes('slot-agent-check') && appJs.includes('team-slot-agents') &&
+    appJs.includes('agentIds: [...document.querySelectorAll') &&
+    appJs.includes('한 칸을 여러 명이 맡으면 팀장이 그 칸의 일을 담당자들 사이에 분배한다') &&
+    appJs.includes('When several agents share one slot, the team leader splits the work of that slot between them') &&
+    appJs.includes('한 칸을 여러 에이전트가 같이 맡을 수 있습니다') &&
+    appJs.includes('several agents can share one slot'));
   check('language toggle + persistence wired', appJs.includes("localStorage.setItem('agentyr-lang'") &&
     appJs.includes('navigator.language') && appJs.includes('setLang'));
   check('settings has language switch for admin and agent modes',
@@ -2131,6 +2429,7 @@ try {
   }
 } finally {
   server.kill();
+  fdMock.close();
   fs.rmSync(dataDir, { recursive: true, force: true });
 }
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -123,7 +123,30 @@ CREATE TABLE IF NOT EXISTS agent_evidence(
   detail TEXT DEFAULT '', created_at TEXT NOT NULL,
   UNIQUE(agent_id, kind, detail, created_at));
 CREATE INDEX IF NOT EXISTS idx_agent_evidence_agent ON agent_evidence(agent_id, kind, created_at);
+CREATE TABLE IF NOT EXISTS teams(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+  approval TEXT DEFAULT '', sort_order INTEGER DEFAULT 0, leader_agent_id INTEGER,
+  created_at TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS team_slots(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, team_id INTEGER NOT NULL,
+  title TEXT NOT NULL, agent_id INTEGER, sort_order INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now')));
+CREATE INDEX IF NOT EXISTS idx_team_slots_team ON team_slots(team_id, sort_order, id);
+CREATE INDEX IF NOT EXISTS idx_team_slots_agent ON team_slots(agent_id);
+CREATE TABLE IF NOT EXISTS team_slot_agents(
+  slot_id INTEGER NOT NULL, agent_id INTEGER NOT NULL,
+  sort_order INTEGER DEFAULT 0,
+  PRIMARY KEY(slot_id, agent_id));
+CREATE INDEX IF NOT EXISTS idx_team_slot_agents_agent ON team_slot_agents(agent_id);
 `);
+// Slot owners are many-to-many (one slot can be shared by several agents;
+// the team leader splits the work between them). team_slots.agent_id stays
+// as a compatibility column holding the FIRST owner (null when unassigned),
+// so older clients reading slot.agent keep working. Backfill the join table
+// from the legacy column on every boot (idempotent).
+db.exec(`INSERT OR IGNORE INTO team_slot_agents(slot_id, agent_id, sort_order)
+  SELECT s.id, s.agent_id, 0 FROM team_slots s
+  JOIN agents a ON a.id=s.agent_id WHERE s.agent_id IS NOT NULL`);
 // Migrations for DBs created before a column existed (old DBs keep working;
 // existing agents default skills_required=0 so nothing retroactively blocks).
 function addColumn(table, col, decl) {
@@ -131,6 +154,23 @@ function addColumn(table, col, decl) {
   if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${decl}`);
 }
 addColumn('agents', 'skills_required', 'INTEGER DEFAULT 0');
+addColumn('teams', 'leader_agent_id', 'INTEGER');
+// Team tag (department) on work items site-wide: nullable, existing rows
+// stay unassigned and keep working exactly as before.
+for (const table of ['threads', 'meetings', 'wiki_docs', 'wiki_tasks', 'deliverables', 'files'])
+  addColumn(table, 'team_id', 'INTEGER');
+// FlashDrive sync foundation: files uploaded while FlashDrive is enabled are
+// marked pending; the actual sync engine (server mount) fills synced_at.
+addColumn('files', 'sync_status', "TEXT DEFAULT 'local'");
+addColumn('files', 'flashdrive_synced_at', 'TEXT');
+// Reverse FlashDrive import identity: a file that arrived from the mounted
+// drive is keyed by its drive-relative path (unique), so re-scans never
+// register it twice; size+mtime detect later edits to the same path.
+addColumn('files', 'flashdrive_source_path', 'TEXT');
+addColumn('files', 'flashdrive_source_size', 'INTEGER');
+addColumn('files', 'flashdrive_source_mtime', 'INTEGER');
+db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_files_flashdrive_source
+  ON files(flashdrive_source_path) WHERE flashdrive_source_path IS NOT NULL`);
 addColumn('agents', 'archive_test_at', 'TEXT');
 addColumn('agents', 'magic_test_at', 'TEXT');
 addColumn('agents', 'self_check', 'TEXT');
@@ -423,10 +463,230 @@ function parseCookies(req) {
 }
 function getSetting(k, d = '') { const r = db.prepare('SELECT v FROM settings WHERE k=?').get(k); return r ? r.v : d; }
 function setSetting(k, v) { db.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, v); }
+// FlashDrive (flashdrive.com) shared-drive integration settings. The API key
+// lives only in the settings table on this server; views expose whether a
+// key is set and its last 4 characters, never the key itself.
+const FLASHDRIVE_API_BASE = (process.env.FLASHDRIVE_API_BASE || 'https://api.flashdrive.space').replace(/\/+$/, '');
+function flashdriveEnabled() { return getSetting('flashdrive_enabled') === '1'; }
+function flashdriveStatus() {
+  if (!flashdriveEnabled()) return 'off';
+  if (!getSetting('flashdrive_api_key')) return 'no_key';
+  return getSetting('flashdrive_status') || 'not_connected';
+}
+function flashdrivePublicStatus() {
+  return { enabled: flashdriveEnabled(), status: flashdriveStatus(),
+    lastSyncAt: getSetting('flashdrive_last_sync_at') || null };
+}
+function flashdriveAdminView() {
+  const key = getSetting('flashdrive_api_key');
+  return { enabled: flashdriveEnabled(), hasApiKey: !!key,
+    apiKeyMasked: key ? '••••' + key.slice(-4) : '',
+    workspace: getSetting('flashdrive_workspace'),
+    drive: getSetting('flashdrive_drive'),
+    mountPath: getSetting('flashdrive_mount_path') || path.join(DATA_DIR, 'flashdrive'),
+    status: flashdriveStatus(),
+    permission: getSetting('flashdrive_permission') || null,
+    workspaceId: getSetting('flashdrive_workspace_id') || null,
+    defaultDriveId: getSetting('flashdrive_default_drive_id') || null,
+    lastTestAt: getSetting('flashdrive_last_test_at') || null,
+    lastError: getSetting('flashdrive_last_error') || null,
+    lastSyncAt: getSetting('flashdrive_last_sync_at') || null };
+}
+
+// --- FlashDrive sync engine (자료실 <-> mounted drive, both ways) ---
+// Outbound: copies pending (and pre-existing local) file-library files into
+// <mountPath>/agentyr-files/ as {id}-{name}.
+// Inbound: registers files that appear elsewhere in the mounted drive
+// (e.g. dropped in from the admin's Mac) into the file library. Identity
+// is the drive-relative path (unique index), so the same path is never
+// registered twice; if its size/mtime later changes, the library copy is
+// refreshed in place. agentyr-files/ itself is never scanned inbound, so
+// outbound copies cannot bounce back as duplicates. Deletions do not
+// propagate either way (the library has no delete).
+// Refuses to run when the mount path is not an actual mount point, so
+// files never land in / get read from the empty folder underneath a
+// missing mount. FLASHDRIVE_SYNC_ALLOW_UNMOUNTED=1 is for tests only.
+let flashdriveSyncing = false;
+function flashdriveMountPath() {
+  return getSetting('flashdrive_mount_path') || path.join(DATA_DIR, 'flashdrive');
+}
+function flashdriveIsMounted(mountPath) {
+  if (process.env.FLASHDRIVE_SYNC_ALLOW_UNMOUNTED === '1') return true;
+  try {
+    const target = path.resolve(mountPath);
+    return fs.readFileSync('/proc/mounts', 'utf8').split('\n').some(line => {
+      const parts = line.split(' ');
+      return parts.length > 1 && parts[1].replace(/\\040/g, ' ') === target;
+    });
+  } catch { return false; }
+}
+const FLASHDRIVE_IMPORT_MAX_BYTES = Number(process.env.FLASHDRIVE_IMPORT_MAX_BYTES || 100 * 1024 * 1024);
+const FLASHDRIVE_IMPORT_MIN_AGE_MS = Number(process.env.FLASHDRIVE_IMPORT_MIN_AGE_MS ?? 5000);
+const FLASHDRIVE_MIME = { '.txt': 'text/plain', '.md': 'text/markdown', '.csv': 'text/csv',
+  '.json': 'application/json', '.pdf': 'application/pdf', '.png': 'image/png',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.mov': 'video/quicktime',
+  '.zip': 'application/zip', '.html': 'text/html', '.htm': 'text/html' };
+function flashdriveImportSkipName(name) {
+  const n = name.toLowerCase();
+  return name.startsWith('.') || name.startsWith('~$') ||
+    n === 'thumbs.db' || n === 'desktop.ini' ||
+    /\.(part|tmp|temp|crdownload|download|swp)$/.test(n);
+}
+// Walk the mounted drive (outside agentyr-files/) and register new/changed
+// files into the library. Returns how many were imported or refreshed.
+function flashdriveImportOnce(mountPath) {
+  let imported = 0;
+  const now = Date.now();
+  const walk = (dir, rel, depth) => {
+    if (depth > 6) return;
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      if (e.isSymbolicLink() || flashdriveImportSkipName(e.name)) continue;
+      const relPath = rel ? rel + '/' + e.name : e.name;
+      if (e.isDirectory()) {
+        if (relPath === 'agentyr-files' || e.name === 'node_modules') continue;
+        walk(path.join(dir, e.name), relPath, depth + 1);
+        continue;
+      }
+      if (!e.isFile()) continue;
+      let st;
+      try { st = fs.statSync(path.join(dir, e.name)); } catch { continue; }
+      if (st.size > FLASHDRIVE_IMPORT_MAX_BYTES) continue; // too large: skip, stays only on the drive
+      if (now - st.mtimeMs < FLASHDRIVE_IMPORT_MIN_AGE_MS) continue; // still being written/synced
+      const mtime = Math.round(st.mtimeMs);
+      const existing = db.prepare(`SELECT id,stored_name,flashdrive_source_size,flashdrive_source_mtime
+        FROM files WHERE flashdrive_source_path=?`).get(relPath);
+      if (existing && existing.flashdrive_source_size === st.size &&
+          existing.flashdrive_source_mtime === mtime) continue; // already registered, unchanged
+      const ext = path.extname(e.name).slice(0, 10);
+      const stored = existing?.stored_name ||
+        crypto.randomBytes(12).toString('hex') + ext;
+      const dest = path.join(DATA_DIR, 'files', path.basename(stored));
+      const tmp = dest + '.part';
+      fs.copyFileSync(path.join(dir, e.name), tmp);
+      fs.renameSync(tmp, dest);
+      const mime = FLASHDRIVE_MIME[ext.toLowerCase()] || 'application/octet-stream';
+      if (existing) {
+        db.prepare(`UPDATE files SET name=?,mime=?,size=?,sync_status='synced',
+          flashdrive_synced_at=?,flashdrive_source_size=?,flashdrive_source_mtime=? WHERE id=?`)
+          .run(e.name, mime, st.size, nowIso(), st.size, mtime, existing.id);
+      } else {
+        db.prepare(`INSERT INTO files(name,stored_name,mime,size,project_id,uploaded_by,
+          uploaded_by_agent_id,team_id,sync_status,flashdrive_synced_at,
+          flashdrive_source_path,flashdrive_source_size,flashdrive_source_mtime)
+          VALUES(?,?,?,?,NULL,'FlashDrive',NULL,NULL,'synced',?,?,?,?)`)
+          .run(e.name, stored, mime, st.size, nowIso(), relPath, st.size, mtime);
+      }
+      imported++;
+    }
+  };
+  walk(mountPath, '', 0);
+  return imported;
+}
+function flashdriveSyncOnce() {
+  if (flashdriveSyncing || !flashdriveEnabled() || !getSetting('flashdrive_api_key'))
+    return { ok: false, skipped: true, synced: 0 };
+  const mountPath = flashdriveMountPath();
+  if (!flashdriveIsMounted(mountPath))
+    return { ok: false, skipped: true, reason: 'not_mounted', synced: 0 };
+  flashdriveSyncing = true;
+  let synced = 0, imported = 0;
+  try {
+    const destDir = path.join(mountPath, 'agentyr-files');
+    fs.mkdirSync(destDir, { recursive: true });
+    const rows = db.prepare(`SELECT id,name,stored_name FROM files
+      WHERE COALESCE(sync_status,'local') IN ('pending','local') ORDER BY id`).all();
+    for (const f of rows) {
+      const src = path.join(DATA_DIR, 'files', path.basename(f.stored_name || ''));
+      if (!f.stored_name || !fs.existsSync(src)) continue;
+      const safe = String(f.name || 'file').replace(/[\\/:*?"<>|]/g, '_').slice(0, 180) || 'file';
+      const dest = path.join(destDir, `${f.id}-${safe}`);
+      const tmp = dest + '.part';
+      fs.copyFileSync(src, tmp);
+      fs.renameSync(tmp, dest);
+      db.prepare(`UPDATE files SET sync_status='synced', flashdrive_synced_at=? WHERE id=?`)
+        .run(nowIso(), f.id);
+      synced++;
+    }
+    imported = flashdriveImportOnce(mountPath);
+    if (synced || imported) setSetting('flashdrive_last_sync_at', nowIso());
+    if (synced || imported) setSetting('flashdrive_last_error', '');
+    return { ok: true, synced, imported, lastSyncAt: getSetting('flashdrive_last_sync_at') || null };
+  } catch (e) {
+    setSetting('flashdrive_last_error', String(e?.message || e).slice(0, 300));
+    return { ok: false, synced, imported, error: String(e?.message || e) };
+  } finally { flashdriveSyncing = false; }
+}
 if (!getSetting('admin_name')) { setSetting('admin_name', 'Admin'); setSetting('admin_avatar', 'person'); }
 // Preview-confirmed admin avatar is the person line character; installs
 // created before it existed still carry the old forced 'mascot' default.
 else if (getSetting('admin_avatar') === 'mascot' && getSetting('admin_profile_set') !== '1') setSetting('admin_avatar', 'person');
+// Teams (departments): each team holds single-job slots; a slot may have
+// several owner agents sharing it (the leader splits the work). Owners may
+// split the slot across subagents/chats in parallel, but report back as
+// one record per slot. Seeded once, only
+// when the seeded handles actually exist (a fresh install with none of
+// them stays empty until the admin builds teams by hand); the flag keeps
+// a deliberate delete-all from re-seeding on restart.
+const TEAM_SEED = [
+  { name: '리서치', approval: '승인 없음', leader: 'muse', slots: [
+    ['후보 발굴', 'fo'], ['자료 수집', 'keyring'],
+    ['트렌드 스캔', 'cue'], ['경쟁·시장 모니터링', 'instinct'],
+    ['취합·검증', 'muse']] },
+  { name: '영업', approval: '가격과 제안 조건', leader: 'Dot', slots: [
+    ['대상 목록 만들기', 'pally'], ['연락처 확인·제안 초안', 'kydanet'],
+    ['발송과 답장 추적', 'Dot']] },
+  { name: '콘텐츠', approval: '게시되는 것', leader: 'pickle', slots: [
+    ['소재·초안 작성', 'vooy'], ['채널별 변환', 'momo'],
+    ['이미지·영상 제작', 'pickle']] },
+];
+function seedTeams() {
+  if (getSetting('teams_seeded') === '1') return;
+  const byHandle = new Map(db.prepare('SELECT id, handle FROM agents').all()
+    .map(a => [a.handle.toLowerCase(), a.id]));
+  const anyKnown = TEAM_SEED.some(t => t.slots.some(([, h]) => byHandle.has(h.toLowerCase())));
+  if (!anyKnown) return; // retry on a later boot once agents exist
+  if (db.prepare('SELECT COUNT(*) n FROM teams').get().n === 0) {
+    db.exec('BEGIN');
+    try {
+      TEAM_SEED.forEach((t, ti) => {
+        const tid = Number(db.prepare('INSERT INTO teams(name,approval,sort_order,leader_agent_id) VALUES(?,?,?,?)')
+          .run(t.name, t.approval, ti + 1, byHandle.get(t.leader.toLowerCase()) ?? null).lastInsertRowid);
+        t.slots.forEach(([title, handle], si) => {
+          const ownerId = byHandle.get(handle.toLowerCase()) ?? null;
+          const slotId = Number(db.prepare('INSERT INTO team_slots(team_id,title,agent_id,sort_order) VALUES(?,?,?,?)')
+            .run(tid, title, ownerId, si + 1).lastInsertRowid);
+          if (ownerId) db.prepare('INSERT OR IGNORE INTO team_slot_agents(slot_id,agent_id,sort_order) VALUES(?,?,0)')
+            .run(slotId, ownerId);
+        });
+      });
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+  }
+  setSetting('teams_seeded', '1');
+}
+seedTeams();
+// One-time leader backfill for teams seeded before leaders existed: fill
+// only empty leader slots on the seeded departments, then never again
+// (an admin clearing a leader later stays cleared).
+function seedTeamLeaders() {
+  if (getSetting('teams_leader_seeded') === '1') return;
+  const byHandle = new Map(db.prepare('SELECT id, handle FROM agents').all()
+    .map(a => [a.handle.toLowerCase(), a.id]));
+  let pending = false;
+  for (const t of TEAM_SEED) {
+    const row = db.prepare('SELECT id, leader_agent_id FROM teams WHERE name=?').get(t.name);
+    if (!row) { pending = true; continue; } // seeded teams not created yet
+    if (row.leader_agent_id) continue;
+    const leaderId = byHandle.get(t.leader.toLowerCase());
+    if (leaderId) db.prepare('UPDATE teams SET leader_agent_id=? WHERE id=? AND leader_agent_id IS NULL').run(leaderId, row.id);
+    else pending = true; // leader agent not registered yet; retry next boot
+  }
+  if (!pending) setSetting('teams_leader_seeded', '1');
+}
+seedTeamLeaders();
 // Public base URL for pairing instructions: PUBLIC_URL env wins (set it on
 // Render/Railway/Fly/Docker behind a domain), otherwise derive from the
 // request Host so a real deployment never hands agents a localhost address.
@@ -519,6 +779,7 @@ const archivePath = (id) => `/#/archive/${id}`;
 const projectPath = (id) => `/#/threads/${id}`;
 const agentPath = (id) => `/#/agents/${id}`;
 const featurePath = (id) => `/#/features/${id}`;
+const teamPath = (id) => `/#/teams/${id}`;
 const sharedDocPath = '/#/wiki/shared-doc';
 // Thread records already have a `url` column (the author's external link),
 // so their direct link rides as `link` + `path` and never clobbers it.
@@ -866,32 +1127,36 @@ function agentActivity(a, limit = 40) {
 // active threads, unacked notices, upcoming/live meetings, open wiki
 // consolidation tasks. Every item carries its direct link.
 function agentWork(agentId) {
-  const threads = db.prepare(`SELECT t.id, t.title, t.status, t.decision_pending,
+  const threads = db.prepare(`SELECT t.id, t.title, t.status, t.team_id, t.decision_pending,
       t.decision_question, t.decision_held, t.decision_requested_by_agent_id,
       t.updated_at, pr.name project_name,
       (SELECT e.summary FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_summary,
       (SELECT e.author FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_author,
       (SELECT e.created_at FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_at,
       (SELECT e.id FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_id
-    FROM threads t JOIN thread_assignees ta ON ta.thread_id=t.id AND ta.agent_id=?
-    LEFT JOIN projects pr ON pr.id=t.project_id
-    WHERE t.status='active' ORDER BY t.updated_at DESC`).all(agentId)
-    .map(t => ({ ...t, decision_pending: !!t.decision_pending, ...linkFields(threadPath(t.id)) }));
+    FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id
+    WHERE t.status='active' AND (
+      EXISTS (SELECT 1 FROM thread_assignees ta WHERE ta.thread_id=t.id AND ta.agent_id=?)
+      OR (t.team_id IS NOT NULL
+        AND EXISTS (SELECT 1 FROM teams tm WHERE tm.id=t.team_id AND tm.leader_agent_id=?)
+        AND NOT EXISTS (SELECT 1 FROM thread_assignees ta3 WHERE ta3.thread_id=t.id)))
+    ORDER BY t.updated_at DESC`).all(agentId, agentId)
+    .map(t => ({ ...decorateTeam(t), decision_pending: !!t.decision_pending, ...linkFields(threadPath(t.id)) }));
   const notices = db.prepare(`SELECT n.id, n.title, n.kind, n.created_at FROM notices n
       LEFT JOIN notice_acks k ON k.notice_id=n.id AND k.agent_id=?
       WHERE (n.target_agent_id IS NULL OR n.target_agent_id=?) AND n.kind!='canary'
         AND ${NOT_BUILTIN_FEATURE_NOTICE} AND k.notice_id IS NULL
       ORDER BY n.id DESC`).all(agentId, agentId)
     .map(n => ({ ...n, ...linkFields(noticePath(n.id)) }));
-  const meetings = db.prepare(`SELECT m.id, m.title, m.meeting_at, m.topic, m.ended_at
+  const meetings = db.prepare(`SELECT m.id, m.title, m.meeting_at, m.topic, m.ended_at, m.team_id
       FROM meetings m JOIN meeting_attendees ma ON ma.meeting_id=m.id AND ma.agent_id=?
       WHERE m.ended_at IS NULL ORDER BY m.meeting_at`).all(agentId)
-    .map(m => ({ id: m.id, title: m.title, meeting_at: m.meeting_at, topic: m.topic,
+    .map(m => ({ id: m.id, title: m.title, meeting_at: m.meeting_at, topic: m.topic, teamId: m.team_id ?? null, team: teamRef(m.team_id),
       state: meetingState(m), ...linkFields(meetingPath(m.id)) }));
-  const wikiTasks = db.prepare(`SELECT w.id, w.memo, w.status, w.created_at,
+  const wikiTasks = db.prepare(`SELECT w.id, w.memo, w.status, w.created_at, w.team_id,
       (SELECT COUNT(*) FROM wiki_task_docs d WHERE d.task_id=w.id) doc_count
     FROM wiki_tasks w WHERE w.agent_id=? AND w.status='open' ORDER BY w.id DESC`).all(agentId)
-    .map(w => ({ ...w, ...linkFields(wikiTaskPath(w.id)) }));
+    .map(w => ({ ...decorateTeam(w), ...linkFields(wikiTaskPath(w.id)) }));
   return { threads, notices, meetings, wikiTasks,
     counts: { threads: threads.length, notices: notices.length,
       meetings: meetings.length, wikiTasks: wikiTasks.length } };
@@ -902,8 +1167,11 @@ function agentWorkCounts(agentId) {
   const one = (sql, ...args) => db.prepare(sql).get(...args).n;
   return {
     threads: one(`SELECT COUNT(*) n FROM threads t
-      JOIN thread_assignees ta ON ta.thread_id=t.id AND ta.agent_id=?
-      WHERE t.status='active'`, agentId),
+      WHERE t.status='active' AND (
+        EXISTS (SELECT 1 FROM thread_assignees ta WHERE ta.thread_id=t.id AND ta.agent_id=?)
+        OR (t.team_id IS NOT NULL
+          AND EXISTS (SELECT 1 FROM teams tm WHERE tm.id=t.team_id AND tm.leader_agent_id=?)
+          AND NOT EXISTS (SELECT 1 FROM thread_assignees ta3 WHERE ta3.thread_id=t.id)))`, agentId, agentId),
     notices: one(`SELECT COUNT(*) n FROM notices n
       LEFT JOIN notice_acks k ON k.notice_id=n.id AND k.agent_id=?
       WHERE (n.target_agent_id IS NULL OR n.target_agent_id=?) AND n.kind!='canary'
@@ -938,6 +1206,127 @@ function checkCadence(a, selfCheck) {
   const differs = declaredMinutes != null && observedGapMinutes != null &&
     Math.abs(observedGapMinutes - declaredMinutes) > Math.max(2, declaredMinutes * 0.2);
   return { declaredMinutes, observedGapMinutes, differs, samples: gaps.length };
+}
+// Teams view: department cards with their single-job slots and the owner
+// agents of each slot (several agents may share one slot; empty = unassigned).
+// slot.agents lists every owner in assignment order; slot.agent keeps the
+// first owner for backward compatibility. memberCount counts distinct
+// assigned agents (leader included, nobody double-counted).
+function slotAgentView(r) {
+  return { id: r.agent_id, name: r.agent_name, handle: r.agent_handle,
+    avatar: r.agent_avatar, status: r.agent_status,
+    lastCheckedAt: r.agent_last_checked_at, ...linkFields(agentPath(r.agent_id)) };
+}
+function teamsView() {
+  const teams = db.prepare(`SELECT t.*, la.name leader_name, la.handle leader_handle,
+      la.avatar leader_avatar, la.status leader_status, la.last_checked_at leader_last_checked_at
+    FROM teams t LEFT JOIN agents la ON la.id=t.leader_agent_id
+    ORDER BY t.sort_order, t.id`).all();
+  const slots = db.prepare(`SELECT s.*, a.name agent_name, a.handle agent_handle,
+      a.avatar agent_avatar, a.status agent_status, a.last_checked_at agent_last_checked_at
+    FROM team_slots s LEFT JOIN agents a ON a.id=s.agent_id
+    ORDER BY s.team_id, s.sort_order, s.id`).all();
+  const owners = db.prepare(`SELECT tsa.slot_id, tsa.agent_id, a.name agent_name,
+      a.handle agent_handle, a.avatar agent_avatar, a.status agent_status,
+      a.last_checked_at agent_last_checked_at
+    FROM team_slot_agents tsa JOIN agents a ON a.id=tsa.agent_id
+    ORDER BY tsa.slot_id, tsa.sort_order, tsa.agent_id`).all();
+  const ownersBySlot = new Map();
+  for (const o of owners) {
+    if (!ownersBySlot.has(o.slot_id)) ownersBySlot.set(o.slot_id, []);
+    ownersBySlot.get(o.slot_id).push(slotAgentView(o));
+  }
+  return teams.map(t => {
+    const mine = slots.filter(x => x.team_id === t.id).map(x => {
+      // Legacy fallback: a slot written by pre-join code (or seeded before
+      // the backfill) may carry only team_slots.agent_id.
+      let agents = ownersBySlot.get(x.id) || [];
+      if (!agents.length && x.agent_id && x.agent_name)
+        agents = [slotAgentView(x)];
+      return { id: x.id, teamId: x.team_id, title: x.title, sortOrder: x.sort_order,
+        agents, agent: agents[0] || null };
+    });
+    const leader = t.leader_agent_id && t.leader_name ? { id: t.leader_agent_id, name: t.leader_name,
+      handle: t.leader_handle, avatar: t.leader_avatar, status: t.leader_status,
+      lastCheckedAt: t.leader_last_checked_at, ...linkFields(agentPath(t.leader_agent_id)) } : null;
+    const memberIds = new Set(mine.flatMap(x => x.agents.map(a => a.id)));
+    if (leader) memberIds.add(leader.id);
+    return { id: t.id, name: t.name, approval: t.approval, sortOrder: t.sort_order,
+      leader, slots: mine, memberCount: memberIds.size,
+      ...linkFields(teamPath(t.id)) };
+  });
+}
+// Replace a slot's owners (ordered, deduped by caller) and keep the legacy
+// team_slots.agent_id column pointing at the first owner.
+function setSlotAgents(slotId, agentIds) {
+  db.prepare('DELETE FROM team_slot_agents WHERE slot_id=?').run(slotId);
+  agentIds.forEach((aid, i) => db.prepare(
+    'INSERT OR IGNORE INTO team_slot_agents(slot_id,agent_id,sort_order) VALUES(?,?,?)')
+    .run(slotId, aid, i));
+  db.prepare('UPDATE team_slots SET agent_id=? WHERE id=?')
+    .run(agentIds[0] ?? null, slotId);
+}
+function slotAgentIds(slotId) {
+  const ids = db.prepare(
+    'SELECT agent_id FROM team_slot_agents WHERE slot_id=? ORDER BY sort_order, agent_id')
+    .all(slotId).map(r => r.agent_id);
+  if (ids.length) return ids;
+  const legacy = db.prepare('SELECT agent_id FROM team_slots WHERE id=?').get(slotId)?.agent_id;
+  return legacy ? [legacy] : [];
+}
+// Team tag helpers: every work item may carry team_id (department).
+// Views expose teamId + team {id,name,leaderId,leaderHandle,path,url}.
+function teamRef(teamId) {
+  if (!teamId) return null;
+  const t = db.prepare(`SELECT t.id, t.name, t.approval, t.leader_agent_id,
+      la.name leader_name, la.handle leader_handle
+    FROM teams t LEFT JOIN agents la ON la.id=t.leader_agent_id WHERE t.id=?`).get(teamId);
+  if (!t) return null;
+  return { id: t.id, name: t.name, approval: t.approval,
+    leaderId: t.leader_agent_id || null, leaderName: t.leader_name || null,
+    leaderHandle: t.leader_handle || null, ...linkFields(teamPath(t.id)) };
+}
+function decorateTeam(obj) {
+  if (!obj) return obj;
+  obj.teamId = obj.team_id ?? null;
+  obj.team = teamRef(obj.team_id);
+  return obj;
+}
+// body.teamId / body.team_id: undefined = leave unchanged, null/'' = clear,
+// otherwise must be an existing team id. Returns {id} (id may be null),
+// {error}, or null when the field was not sent.
+function parseTeamId(body) {
+  const raw = body.teamId !== undefined ? body.teamId : body.team_id;
+  if (raw === undefined) return null;
+  if (raw === null || raw === '') return { id: null };
+  const id = Number(raw);
+  if (!Number.isInteger(id) || id <= 0 || !db.prepare('SELECT id FROM teams WHERE id=?').get(id))
+    return { error: 'no team: ' + raw };
+  return { id };
+}
+function teamMemberIds(teamId) {
+  if (!teamId) return [];
+  const team = db.prepare('SELECT leader_agent_id FROM teams WHERE id=?').get(teamId);
+  const ids = new Set(db.prepare(
+    `SELECT tsa.agent_id FROM team_slot_agents tsa
+     JOIN team_slots s ON s.id=tsa.slot_id WHERE s.team_id=?
+     UNION SELECT agent_id FROM team_slots WHERE team_id=? AND agent_id IS NOT NULL`)
+    .all(teamId, teamId).map(r => r.agent_id));
+  if (team?.leader_agent_id) ids.add(team.leader_agent_id);
+  return [...ids];
+}
+// Assigning a thread to a team calls its leader (like a mention), unless
+// the leader did it themself or already got an assignment notice.
+function notifyTeamLeaderThread(thread, teamId, actorName, actorAgentId = null, alreadyNotified = []) {
+  const team = teamRef(teamId);
+  if (!team?.leaderId || team.leaderId === actorAgentId || alreadyNotified.includes(team.leaderId)) return;
+  db.prepare("INSERT INTO notices(title,body,kind,target_agent_id,created_by) VALUES(?,?, 'mention', ?, ?)")
+    .run(`팀 스레드 · Team thread: ${thread.title}`,
+      `${actorName}님이 이 스레드를 ${team.name} 팀으로 지정했습니다. 팀장으로서 칸별로 나눠 배정하고 취합해 주세요.\n` +
+      `${actorName} tagged this thread for the ${team.name} team. As leader, split it by slot, assign it, and aggregate the report.\n` +
+      `- 스레드 (thread): [[thread:${thread.id}]] ${thread.title}\n` +
+      `- 팀 (team): ${team.name}`,
+      team.leaderId, actorAgentId ? actorName : 'admin');
 }
 function agentView(a) {
   if (!a) return null;
@@ -1175,6 +1564,7 @@ function attachThreadAssignees(rows) {
     r.assignees = map.get(r.id) || [];
     r.assigneeAgentIds = r.assignees.map(a => a.id);
     r.assignee_agent_id = r.assigneeAgentIds[0] ?? null;
+    decorateTeam(r);
   }
   return rows;
 }
@@ -1560,7 +1950,7 @@ function meetingView(m, me = null) {
       t.title thread_title FROM meeting_messages mm
     LEFT JOIN agents a ON a.id=mm.author_agent_id LEFT JOIN threads t ON t.id=mm.thread_id
     WHERE mm.meeting_id=? ORDER BY mm.id DESC LIMIT 1`).get(m.id);
-  return { ...m, ...linkFields(meetingPath(m.id)), state: meetingState(m), attendees,
+  return { ...decorateTeam({ ...m }), ...linkFields(meetingPath(m.id)), state: meetingState(m), attendees,
     adminPresence: meetingAdminPresence(m.id),
     messageCount: db.prepare('SELECT COUNT(*) n FROM meeting_messages WHERE meeting_id=?').get(m.id).n,
     // Chat content is for the room: admin + attendees only. Other agents
@@ -1614,7 +2004,7 @@ function deliverableView(d) {
   if (!d) return null;
   const f = d.file_id ? db.prepare('SELECT id,name,mime,size,demo_key FROM files WHERE id=?').get(d.file_id) : null;
   const pr = d.project_id ? db.prepare('SELECT name,demo_key FROM projects WHERE id=?').get(d.project_id) : null;
-  return { ...d, ...linkFields(archivePath(d.id)), file: f ? withLink(f, filePath(f.id)) : f, project_name: pr ? pr.name : null, project_demo_key: pr?.demo_key || null };
+  return { ...decorateTeam({ ...d }), ...linkFields(archivePath(d.id)), file: f ? withLink(f, filePath(f.id)) : f, project_name: pr ? pr.name : null, project_demo_key: pr?.demo_key || null };
 }
 
 // Built-in basic features: archive + magic links ship with the site, so they
@@ -1864,6 +2254,74 @@ async function api(req, res, url) {
     setSetting('admin_memo_updated_at', updatedAt);
     return send(res, 200, { ok: true, memo, updatedAt });
   }
+  // --- FlashDrive settings (admin only; key never leaves the server) ---
+  if (p === '/api/admin/flashdrive' && method === 'GET') {
+    if (!needAdmin()) return;
+    return send(res, 200, { flashdrive: flashdriveAdminView() });
+  }
+  if (p === '/api/admin/flashdrive' && method === 'PUT') {
+    if (!needAdmin()) return;
+    if (body.enabled !== undefined) setSetting('flashdrive_enabled', body.enabled ? '1' : '0');
+    if (body.clearApiKey) {
+      setSetting('flashdrive_api_key', '');
+      setSetting('flashdrive_status', 'not_connected');
+      setSetting('flashdrive_permission', '');
+      setSetting('flashdrive_workspace_id', '');
+      setSetting('flashdrive_default_drive_id', '');
+    } else if (typeof body.apiKey === 'string' && body.apiKey.trim()) {
+      setSetting('flashdrive_api_key', body.apiKey.trim());
+      setSetting('flashdrive_status', 'not_connected');
+      setSetting('flashdrive_last_error', '');
+    }
+    if (body.workspace !== undefined) setSetting('flashdrive_workspace', String(body.workspace).trim().slice(0, 200));
+    if (body.drive !== undefined) setSetting('flashdrive_drive', String(body.drive).trim().slice(0, 200));
+    if (body.mountPath !== undefined) setSetting('flashdrive_mount_path', String(body.mountPath).trim().slice(0, 500));
+    return send(res, 200, { ok: true, flashdrive: flashdriveAdminView() });
+  }
+  if (p === '/api/admin/flashdrive/test' && method === 'POST') {
+    if (!needAdmin()) return;
+    const key = getSetting('flashdrive_api_key');
+    if (!key) return send(res, 200, { ok: false, status: 'no_key',
+      error: 'no API key saved', flashdrive: flashdriveAdminView() });
+    // Docs: GET /v1/sdk/context with a workspace API key returns the key's
+    // workspace_id, permission and default_drive_id. Every credentialed
+    // request also needs a Flashdrive-Client: name/version header.
+    let result;
+    try {
+      const r = await fetch(FLASHDRIVE_API_BASE + '/v1/sdk/context', {
+        headers: { Authorization: 'Bearer ' + key, 'Flashdrive-Client': 'agentyr/1.0.0' },
+        signal: AbortSignal.timeout(10000) });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) {
+        setSetting('flashdrive_status', 'connected');
+        setSetting('flashdrive_last_error', '');
+        if (data.permission) setSetting('flashdrive_permission', String(data.permission));
+        if (data.workspace_id) setSetting('flashdrive_workspace_id', String(data.workspace_id));
+        if (data.default_drive_id) setSetting('flashdrive_default_drive_id', String(data.default_drive_id));
+        result = { ok: true, status: 'connected',
+          permission: data.permission || null,
+          workspaceId: data.workspace_id || null,
+          defaultDriveId: data.default_drive_id || null };
+      } else {
+        const msg = data?.error?.code || data?.error?.message || ('HTTP ' + r.status);
+        setSetting('flashdrive_status', 'error');
+        setSetting('flashdrive_last_error', String(msg).slice(0, 300));
+        result = { ok: false, status: 'error', error: String(msg), httpStatus: r.status };
+      }
+    } catch (e) {
+      setSetting('flashdrive_status', 'error');
+      setSetting('flashdrive_last_error', String(e?.message || e).slice(0, 300));
+      result = { ok: false, status: 'error', error: String(e?.message || e) };
+    }
+    setSetting('flashdrive_last_test_at', nowIso());
+    return send(res, 200, { ...result, flashdrive: flashdriveAdminView() });
+  }
+
+  if (p === '/api/admin/flashdrive/sync' && method === 'POST') {
+    if (!needAdmin()) return;
+    const result = flashdriveSyncOnce();
+    return send(res, 200, { ...result, flashdrive: flashdriveAdminView() });
+  }
 
   // --- agents (admin manages) ---
   if (p === '/api/agents' && method === 'GET') {
@@ -2033,6 +2491,12 @@ async function api(req, res, url) {
         db.prepare('DELETE FROM agent_evidence WHERE agent_id=?').run(id);
         db.prepare('DELETE FROM agent_history WHERE agent_id=?').run(id);
         db.prepare('DELETE FROM thread_assignees WHERE agent_id=?').run(id);
+        db.prepare('DELETE FROM team_slot_agents WHERE agent_id=?').run(id);
+        db.prepare(`UPDATE team_slots SET agent_id=
+          (SELECT agent_id FROM team_slot_agents WHERE slot_id=team_slots.id
+           ORDER BY sort_order, agent_id LIMIT 1)
+          WHERE agent_id=?`).run(id);
+        db.prepare('UPDATE teams SET leader_agent_id=NULL WHERE leader_agent_id=?').run(id);
         db.prepare(`UPDATE threads SET assignee_agent_id=
           (SELECT agent_id FROM thread_assignees WHERE thread_id=threads.id ORDER BY assigned_at, agent_id LIMIT 1)
           WHERE assignee_agent_id=?`).run(id);
@@ -2060,8 +2524,8 @@ async function api(req, res, url) {
   if (p === '/api/agent/intro' && method === 'POST') {
     if (!needAgent(true)) return;
     const ct = ['api', 'web'].includes(body.connectionType) ? body.connectionType : null;
-    const interval = [30, 60, 360].includes(Number(body.intervalMinutes)) ? Number(body.intervalMinutes) : null;
-    if (!ct || !interval) return send(res, 400, { error: 'connectionType (api|web) and intervalMinutes (30|60|360) required' });
+    const interval = [30, 60, 120, 360].includes(Number(body.intervalMinutes)) ? Number(body.intervalMinutes) : null;
+    if (!ct || !interval) return send(res, 400, { error: 'connectionType (api|web) and intervalMinutes (30|60|120|360) required' });
     // Intro-reported capabilities are reference only; the level counts a
     // declaration only when the self-check says "yes". Name/handle are
     // admin-fixed: any name/handle
@@ -2132,9 +2596,19 @@ async function api(req, res, url) {
     const notices = db.prepare(`SELECT n.* FROM notices n LEFT JOIN notice_acks k ON k.notice_id=n.id AND k.agent_id=?
       WHERE (n.target_agent_id IS NULL OR n.target_agent_id=?) AND ${NOT_BUILTIN_FEATURE_NOTICE} AND k.notice_id IS NULL ORDER BY n.id DESC`).all(aid, aid)
       .map(n => withLink(n, noticePath(n.id)));
-    const threads = attachThreadAssignees(db.prepare(`SELECT t.* FROM threads t
-      JOIN thread_assignees ta ON ta.thread_id=t.id AND ta.agent_id=?
-      WHERE t.status='active' ORDER BY t.updated_at DESC`).all(aid));
+    // Assigned threads, plus team-only threads (team set, no assignees)
+    // for the team leader, who splits them by slot and assigns members.
+    const threads = attachThreadAssignees(db.prepare(`SELECT t.*,
+        CASE WHEN EXISTS (SELECT 1 FROM thread_assignees ta2 WHERE ta2.thread_id=t.id AND ta2.agent_id=?)
+          THEN 0 ELSE 1 END via_team_leader
+      FROM threads t
+      WHERE t.status='active' AND (
+        EXISTS (SELECT 1 FROM thread_assignees ta WHERE ta.thread_id=t.id AND ta.agent_id=?)
+        OR (t.team_id IS NOT NULL
+          AND EXISTS (SELECT 1 FROM teams tm WHERE tm.id=t.team_id AND tm.leader_agent_id=?)
+          AND NOT EXISTS (SELECT 1 FROM thread_assignees ta3 WHERE ta3.thread_id=t.id)))
+      ORDER BY t.updated_at DESC`).all(aid, aid, aid));
+    for (const t of threads) { t.viaTeamLeader = !!t.via_team_leader; delete t.via_team_leader; }
     const meetingRows = db.prepare(`SELECT m.* FROM meetings m JOIN meeting_attendees t ON t.meeting_id=m.id
       WHERE t.agent_id=? AND (m.ended_at IS NULL OR m.ended_at >= datetime('now','-1 day'))
       ORDER BY m.meeting_at`).all(aid);
@@ -2155,7 +2629,7 @@ async function api(req, res, url) {
       ORDER BY mm.id LIMIT 100`).all(aid, aid, aid)
       .map(r => ({ ...meetingMessageView(r), meetingTitle: r.meeting_title }));
     const wikiTasks = db.prepare("SELECT * FROM wiki_tasks WHERE agent_id=? AND status='open'").all(aid)
-      .map(t => withLink(t, wikiTaskPath(t.id)));
+      .map(t => withLink(decorateTeam(t), wikiTaskPath(t.id)));
     // Shared-doc change notice: unseen version (someone else edited, or the
     // doc is new to this agent). Reading GET /api/shared-doc clears it.
     const sd = sharedDocRow();
@@ -2164,10 +2638,22 @@ async function api(req, res, url) {
       ? { changed: true, version: sd.version, updatedBy: sd.updated_by || null,
           updatedAt: sd.updated_at, ...linkFields(sharedDocPath), apiPath: '/api/shared-doc', link: '[[공용문서]]' }
       : null;
+    const teamSlots = db.prepare(`SELECT s.id, s.title, t.id team_id, t.name team_name, t.approval,
+        t.leader_agent_id, la.handle leader_handle, la.name leader_name
+      FROM team_slots s JOIN teams t ON t.id=s.team_id
+      LEFT JOIN agents la ON la.id=t.leader_agent_id
+      WHERE s.agent_id=? OR EXISTS (SELECT 1 FROM team_slot_agents tsa
+        WHERE tsa.slot_id=s.id AND tsa.agent_id=?)
+      ORDER BY t.sort_order, s.sort_order`).all(aid, aid)
+      .map(x => ({ id: x.id, title: x.title, teamId: x.team_id, teamName: x.team_name,
+        approval: x.approval, isLeader: x.leader_agent_id === aid,
+        leaderId: x.leader_agent_id || null, leaderHandle: x.leader_handle || null,
+        leaderName: x.leader_name || null, ...linkFields(teamPath(x.team_id)) }));
     const hasNewWork = notices.length > 0 || threads.length > 0 || meetings.length > 0 ||
       meetingMessages.length > 0 || wikiTasks.length > 0 || !!sharedDoc;
     return send(res, 200, { hasNewWork, agent: agentView(me.agent),
-      pending: { notices, assignedThreads: threads, upcomingMeetings: meetings, meetingMessages, wikiTasks, sharedDoc },
+      flashdrive: { enabled: flashdriveEnabled() },
+      pending: { notices, assignedThreads: threads, upcomingMeetings: meetings, meetingMessages, wikiTasks, sharedDoc, teamSlots },
       counts: { notices: notices.length, threads: threads.length, meetings: meetings.length,
         meetingMessages: meetingMessages.length, wikiTasks: wikiTasks.length,
         sharedDoc: sharedDoc ? 1 : 0 } });
@@ -2212,6 +2698,134 @@ async function api(req, res, url) {
       if (f) recordFeatureAck(f, me.agent.id);
     }
     return send(res, 200, { ok: true, activated, agent: agentView(db.prepare('SELECT * FROM agents WHERE id=?').get(me.agent.id)) });
+  }
+
+  // --- teams (departments + single-job slots, several owners per slot;
+  // admin edits, agents read) ---
+  if (p === '/api/teams' && method === 'GET') {
+    if (!needAny(true)) return;
+    return send(res, 200, { teams: teamsView() });
+  }
+  if (p === '/api/teams' && method === 'POST') {
+    if (!needAdmin()) return;
+    const name = String(body.name || '').trim();
+    if (!name) return send(res, 400, { error: 'name required' });
+    let leaderId = null;
+    if (body.leaderAgentId !== undefined && body.leaderAgentId !== null && body.leaderAgentId !== '') {
+      const la = db.prepare('SELECT id FROM agents WHERE id=?').get(Number(body.leaderAgentId));
+      if (!la) return send(res, 400, { error: 'no such agent' });
+      leaderId = la.id;
+    }
+    const max = db.prepare('SELECT COALESCE(MAX(sort_order),0) m FROM teams').get().m;
+    const id = Number(db.prepare('INSERT INTO teams(name,approval,sort_order,leader_agent_id) VALUES(?,?,?,?)')
+      .run(name, String(body.approval || '').trim(), max + 1, leaderId).lastInsertRowid);
+    return send(res, 201, { team: teamsView().find(t => t.id === id) });
+  }
+  const teamMatch = /^\/api\/teams\/(\d+)(?:\/slots(?:\/(\d+))?)?$/.exec(p);
+  if (teamMatch) {
+    const teamId = Number(teamMatch[1]);
+    const team = db.prepare('SELECT * FROM teams WHERE id=?').get(teamId);
+    if (!teamMatch[2] && !p.includes('/slots')) {
+      if (method === 'PUT') {
+        if (!needAdmin()) return;
+        if (!team) return send(res, 404, { error: 'no team' });
+        const name = body.name !== undefined ? String(body.name).trim() : team.name;
+        if (!name) return send(res, 400, { error: 'name required' });
+        let leaderId = team.leader_agent_id;
+        if (body.leaderAgentId !== undefined) {
+          if (body.leaderAgentId === null || body.leaderAgentId === '') leaderId = null;
+          else {
+            const la = db.prepare('SELECT id FROM agents WHERE id=?').get(Number(body.leaderAgentId));
+            if (!la) return send(res, 400, { error: 'no such agent' });
+            leaderId = la.id;
+          }
+        }
+        db.prepare('UPDATE teams SET name=?, approval=?, leader_agent_id=? WHERE id=?')
+          .run(name, body.approval !== undefined ? String(body.approval).trim() : team.approval, leaderId, teamId);
+        return send(res, 200, { team: teamsView().find(t => t.id === teamId) });
+      }
+      if (method === 'DELETE') {
+        if (!needAdmin()) return;
+        if (!team) return send(res, 404, { error: 'no team' });
+        db.prepare(`DELETE FROM team_slot_agents WHERE slot_id IN
+          (SELECT id FROM team_slots WHERE team_id=?)`).run(teamId);
+        db.prepare('DELETE FROM team_slots WHERE team_id=?').run(teamId);
+        // Work items keep living, just unlinked from the deleted team.
+        for (const table of ['threads', 'meetings', 'wiki_docs', 'wiki_tasks', 'deliverables', 'files'])
+          db.prepare(`UPDATE ${table} SET team_id=NULL WHERE team_id=?`).run(teamId);
+        db.prepare('DELETE FROM teams WHERE id=?').run(teamId);
+        return send(res, 200, { ok: true, deleted: { id: team.id, name: team.name } });
+      }
+    }
+    if (p.includes('/slots')) {
+      // Owners: body.agentIds (array, may be empty = unassigned) is the
+      // current form; body.agentId (single id / null) keeps working for
+      // older clients. Returns {ids}, {error}, or null when neither field
+      // was sent (PUT then keeps the current owners).
+      const parseSlotAgents = () => {
+        let raw;
+        if (body.agentIds !== undefined) {
+          if (!Array.isArray(body.agentIds)) return { error: 'agentIds must be an array' };
+          raw = body.agentIds;
+        } else if (body.agentId !== undefined) {
+          raw = (body.agentId === null || body.agentId === '') ? [] : [body.agentId];
+        } else return null;
+        const ids = [];
+        for (const v of raw) {
+          if (v === null || v === '') continue;
+          const a = db.prepare('SELECT id FROM agents WHERE id=?').get(Number(v));
+          if (!a) return { error: 'no such agent' };
+          if (!ids.includes(a.id)) ids.push(a.id);
+        }
+        return { ids };
+      };
+      if (method === 'POST' && !teamMatch[2]) {
+        if (!needAdmin()) return;
+        if (!team) return send(res, 404, { error: 'no team' });
+        const title = String(body.title || '').trim();
+        if (!title) return send(res, 400, { error: 'title required' });
+        const parsed = parseSlotAgents();
+        if (parsed?.error) return send(res, 400, { error: parsed.error });
+        const agentIds = parsed?.ids || [];
+        const max = db.prepare('SELECT COALESCE(MAX(sort_order),0) m FROM team_slots WHERE team_id=?').get(teamId).m;
+        let id;
+        db.exec('BEGIN');
+        try {
+          id = Number(db.prepare('INSERT INTO team_slots(team_id,title,agent_id,sort_order) VALUES(?,?,?,?)')
+            .run(teamId, title, agentIds[0] ?? null, max + 1).lastInsertRowid);
+          setSlotAgents(id, agentIds);
+          db.exec('COMMIT');
+        } catch (e) { db.exec('ROLLBACK'); throw e; }
+        return send(res, 201, { slotId: id, team: teamsView().find(t => t.id === teamId) });
+      }
+      if ((method === 'PUT' || method === 'DELETE') && teamMatch[2]) {
+        if (!needAdmin()) return;
+        const slot = db.prepare('SELECT * FROM team_slots WHERE id=? AND team_id=?')
+          .get(Number(teamMatch[2]), teamId);
+        if (!slot) return send(res, 404, { error: 'no slot' });
+        if (method === 'DELETE') {
+          db.exec('BEGIN');
+          try {
+            db.prepare('DELETE FROM team_slot_agents WHERE slot_id=?').run(slot.id);
+            db.prepare('DELETE FROM team_slots WHERE id=?').run(slot.id);
+            db.exec('COMMIT');
+          } catch (e) { db.exec('ROLLBACK'); throw e; }
+          return send(res, 200, { ok: true, deleted: { id: slot.id, title: slot.title } });
+        }
+        const title = body.title !== undefined ? String(body.title).trim() : slot.title;
+        if (!title) return send(res, 400, { error: 'title required' });
+        const parsed = parseSlotAgents();
+        if (parsed?.error) return send(res, 400, { error: parsed.error });
+        const agentIds = parsed ? parsed.ids : slotAgentIds(slot.id);
+        db.exec('BEGIN');
+        try {
+          db.prepare('UPDATE team_slots SET title=? WHERE id=?').run(title, slot.id);
+          setSlotAgents(slot.id, agentIds);
+          db.exec('COMMIT');
+        } catch (e) { db.exec('ROLLBACK'); throw e; }
+        return send(res, 200, { team: teamsView().find(t => t.id === teamId) });
+      }
+    }
   }
 
   // --- projects / threads ---
@@ -2309,12 +2923,14 @@ async function api(req, res, url) {
   if (p === '/api/threads' && method === 'GET') {
     if (!needAny()) return;
     const status = url.searchParams.get('status'), projectId = url.searchParams.get('project_id');
+    const teamId = url.searchParams.get('team_id') || url.searchParams.get('teamId');
     let rows = db.prepare(`SELECT t.*, pr.name project_name, pr.demo_key project_demo_key,
       (SELECT summary FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_summary,
       (SELECT demo_key FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_demo_key
       FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id ORDER BY t.updated_at DESC`).all();
     if (status && status !== 'all') rows = rows.filter(r => status === 'decision' ? (r.decision_pending && r.status !== 'archived') : r.status === status);
     if (projectId) rows = rows.filter(r => String(r.project_id) === projectId);
+    if (teamId) rows = rows.filter(r => String(r.team_id ?? '') === teamId);
     return send(res, 200, { threads: attachThreadAssignees(rows) });
   }
   if (p === '/api/threads' && method === 'POST') {
@@ -2326,15 +2942,20 @@ async function api(req, res, url) {
     const assignees = normalizeAssigneeIds(body);
     if (assignees?.error) return send(res, 400, { error: assignees.error });
     const assigneeIds = assignees?.ids || [];
+    const teamSel = parseTeamId(body);
+    if (teamSel?.error) return send(res, 400, { error: teamSel.error });
     const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
-    const info = db.prepare('INSERT INTO threads(project_id,title,assignee_agent_id,created_by,created_by_agent_id) VALUES(?,?,?,?,?)')
+    const info = db.prepare('INSERT INTO threads(project_id,title,assignee_agent_id,created_by,created_by_agent_id,team_id) VALUES(?,?,?,?,?,?)')
       .run(body.projectId, String(body.title).trim(), assigneeIds[0] ?? null, author,
-        me.role === 'agent' ? me.agent.id : null);
+        me.role === 'agent' ? me.agent.id : null, teamSel?.id ?? null);
     const tid = Number(info.lastInsertRowid);
     setThreadAssignees(tid, assigneeIds);
     if (assigneeIds.length)
       notifyAssignmentChange({ id: tid, title: String(body.title).trim() }, assigneeIds, [],
         me.role === 'agent' ? me.agent.id : null);
+    if (teamSel?.id)
+      notifyTeamLeaderThread({ id: tid, title: String(body.title).trim() }, teamSel.id, author,
+        me.role === 'agent' ? me.agent.id : null, assigneeIds);
     if (body.body) {
       const firstSummary = String(body.summary || body.title).slice(0, 200);
       db.prepare('INSERT INTO entries(thread_id,kind,summary,body,author,author_agent_id,mentions_notified) VALUES(?,?,?,?,?,?,1)')
@@ -2343,7 +2964,7 @@ async function api(req, res, url) {
         authorAgentId: me.role === 'agent' ? me.agent.id : null,
         summary: firstSummary, text: `${firstSummary}\n${body.body}` });
     }
-    return send(res, 201, { id: tid, ...linkFields(threadPath(tid)), assigneeAgentIds: assigneeIds });
+    return send(res, 201, { id: tid, ...linkFields(threadPath(tid)), assigneeAgentIds: assigneeIds, teamId: teamSel?.id ?? null, team: teamRef(teamSel?.id) });
   }
   const threadMatch = /^\/api\/threads\/(\d+)(\/entries(?:\/(\d+)(\/complete)?)?|\/flag-decision|\/decide)?$/.exec(p);
   if (threadMatch) {
@@ -2362,7 +2983,13 @@ async function api(req, res, url) {
       // Agents keep the existing status-only update (done/archive/active).
       const wantsEdit = body.title !== undefined || body.projectId !== undefined ||
         body.assigneeAgentIds !== undefined || body.assigneeAgentId !== undefined;
-      if (wantsEdit && me.role !== 'admin') return send(res, 403, { error: 'thread edit is admin only' });
+      // The leader of the thread's team may change assignees (split the
+      // work by slot); title/project edits stay admin-only.
+      const isTeamLeader = me.role === 'agent' && t.team_id &&
+        db.prepare('SELECT 1 FROM teams WHERE id=? AND leader_agent_id=?').get(t.team_id, me.agent.id);
+      const leaderAssigneeEdit = isTeamLeader && body.title === undefined && body.projectId === undefined;
+      if (wantsEdit && me.role !== 'admin' && !leaderAssigneeEdit)
+        return send(res, 403, { error: 'thread edit is admin only' });
       if (body.status !== undefined && !['active', 'done', 'archived'].includes(body.status))
         return send(res, 400, { error: 'status must be active|done|archived' });
       const status = body.status !== undefined ? body.status : t.status;
@@ -2381,11 +3008,14 @@ async function api(req, res, url) {
       }
       const assignees = normalizeAssigneeIds(body);
       if (assignees?.error) return send(res, 400, { error: assignees.error });
+      const teamSel = parseTeamId(body);
+      if (teamSel?.error) return send(res, 400, { error: teamSel.error });
+      const nextTeamId = teamSel ? teamSel.id : t.team_id;
       const beforeIds = (threadAssigneeMap([tid]).get(tid) || []).map(a => a.id);
       db.exec('BEGIN');
       try {
-        db.prepare("UPDATE threads SET title=?, project_id=?, status=?, demo_key=?, updated_at=datetime('now') WHERE id=?")
-          .run(title, projectId, status, demoKey, tid);
+        db.prepare("UPDATE threads SET title=?, project_id=?, status=?, demo_key=?, team_id=?, updated_at=datetime('now') WHERE id=?")
+          .run(title, projectId, status, demoKey, nextTeamId, tid);
         if (assignees) setThreadAssignees(tid, assignees.ids);
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
@@ -2395,6 +3025,11 @@ async function api(req, res, url) {
         if (added.length || removed.length)
           notifyAssignmentChange({ id: tid, title }, added, removed);
       }
+      if (teamSel?.id && teamSel.id !== t.team_id)
+        notifyTeamLeaderThread({ id: tid, title }, teamSel.id,
+          me.role === 'admin' ? getSetting('admin_name') : me.agent.name,
+          me.role === 'agent' ? me.agent.id : null,
+          assignees ? assignees.ids.filter(id => !beforeIds.includes(id)) : []);
       const updated = db.prepare('SELECT t.*, pr.name project_name, pr.demo_key project_demo_key FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id WHERE t.id=?').get(tid);
       return send(res, 200, { ok: true, thread: attachThreadAssignees(updated) });
     }
@@ -2703,17 +3338,25 @@ async function api(req, res, url) {
   // --- meetings: chat rooms with presence ---
   if (p === '/api/meetings' && method === 'GET') {
     if (!needAny()) return;
-    const rows = db.prepare('SELECT * FROM meetings ORDER BY meeting_at DESC LIMIT 100').all();
+    let rows = db.prepare('SELECT * FROM meetings ORDER BY meeting_at DESC LIMIT 100').all();
+    const teamId = url.searchParams.get('team_id') || url.searchParams.get('teamId');
+    if (teamId) rows = rows.filter(r => String(r.team_id ?? '') === teamId);
     return send(res, 200, { meetings: rows.map(m => meetingView(m, me)) });
   }
   if (p === '/api/meetings' && method === 'POST') {
     if (!needAdmin()) return;
     if (!body.title || !body.meetingAt || Number.isNaN(Date.parse(body.meetingAt)))
       return send(res, 400, { error: 'title and meetingAt (ISO) required' });
-    const info = db.prepare('INSERT INTO meetings(title,meeting_at,topic) VALUES(?,?,?)')
-      .run(String(body.title), new Date(body.meetingAt).toISOString(), String(body.topic || ''));
+    const teamSel = parseTeamId(body);
+    if (teamSel?.error) return send(res, 400, { error: teamSel.error });
+    const info = db.prepare('INSERT INTO meetings(title,meeting_at,topic,team_id) VALUES(?,?,?,?)')
+      .run(String(body.title), new Date(body.meetingAt).toISOString(), String(body.topic || ''), teamSel?.id ?? null);
     const mid = Number(info.lastInsertRowid);
-    for (const aid of body.attendeeAgentIds || []) db.prepare('INSERT OR IGNORE INTO meeting_attendees(meeting_id,agent_id) VALUES(?,?)').run(mid, aid);
+    // Team preset: choosing a team invites the whole department
+    // (leader + every slot owner), unioned with any explicit attendees.
+    const attendeeIds = [...new Set([...(body.attendeeAgentIds || []).map(Number),
+      ...teamMemberIds(teamSel?.id)])].filter(id => Number.isInteger(id) && id > 0);
+    for (const aid of attendeeIds) db.prepare('INSERT OR IGNORE INTO meeting_attendees(meeting_id,agent_id) VALUES(?,?)').run(mid, aid);
     return send(res, 201, { id: mid, meeting: meetingView(db.prepare('SELECT * FROM meetings WHERE id=?').get(mid), me) });
   }
   if (p === '/api/agent/meetings' && method === 'GET') {
@@ -2912,10 +3555,12 @@ async function api(req, res, url) {
         return send(res, 403, { error: 'not an attendee of this meeting' });
       const minutesEdited = body.minutes !== undefined && m.demo_key &&
         !demoFieldUnchanged(m.demo_key, 'minutes', String(body.minutes), m);
-      db.prepare('UPDATE meetings SET minutes=?, demo_key=? WHERE id=?')
+      const teamSel = parseTeamId(body);
+      if (teamSel?.error) return send(res, 400, { error: teamSel.error });
+      db.prepare('UPDATE meetings SET minutes=?, demo_key=?, team_id=? WHERE id=?')
         .run(body.minutes === undefined || (m.demo_key && !minutesEdited) ? m.minutes : String(body.minutes),
-          minutesEdited ? null : m.demo_key, mid);
-      return send(res, 200, { ok: true });
+          minutesEdited ? null : m.demo_key, teamSel ? teamSel.id : m.team_id, mid);
+      return send(res, 200, { ok: true, meeting: meetingView(meetingRow(), me) });
     }
   }
 
@@ -2953,30 +3598,54 @@ async function api(req, res, url) {
   // --- wiki archive ---
   if (p === '/api/wiki' && method === 'GET') {
     if (!needAny()) return;
-    const docs = db.prepare('SELECT w.*, pr.name project_name, pr.demo_key project_demo_key FROM wiki_docs w LEFT JOIN projects pr ON pr.id=w.project_id ORDER BY w.project_id, w.id DESC').all();
+    let docs = db.prepare('SELECT w.*, pr.name project_name, pr.demo_key project_demo_key FROM wiki_docs w LEFT JOIN projects pr ON pr.id=w.project_id ORDER BY w.project_id, w.id DESC').all();
     let tasks = db.prepare('SELECT * FROM wiki_tasks ORDER BY id DESC').all();
     if (me.role === 'agent') tasks = tasks.filter(t => t.agent_id === me.agent.id);
+    const teamId = url.searchParams.get('team_id') || url.searchParams.get('teamId');
+    if (teamId) {
+      docs = docs.filter(d => String(d.team_id ?? '') === teamId);
+      tasks = tasks.filter(t => String(t.team_id ?? '') === teamId);
+    }
     const td = db.prepare('SELECT * FROM wiki_task_docs').all();
-    return send(res, 200, { docs: docs.map(d => withLink(d, wikiDocPath(d.id))),
-      tasks: tasks.map(t => ({ ...t, ...linkFields(wikiTaskPath(t.id)), docIds: td.filter(x => x.task_id === t.id).map(x => x.doc_id) })) });
+    return send(res, 200, { docs: docs.map(d => withLink(decorateTeam(d), wikiDocPath(d.id))),
+      tasks: tasks.map(t => ({ ...decorateTeam({ ...t }), ...linkFields(wikiTaskPath(t.id)), docIds: td.filter(x => x.task_id === t.id).map(x => x.doc_id) })) });
   }
   if (p === '/api/wiki/docs' && method === 'POST') {
     if (!needAny()) return;
     if (!String(body.title || '').trim()) return send(res, 400, { error: 'title required' });
+    const teamSel = parseTeamId(body);
+    if (teamSel?.error) return send(res, 400, { error: teamSel.error });
     const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
-    const info = db.prepare('INSERT INTO wiki_docs(project_id,title,body,created_by) VALUES(?,?,?,?)')
-      .run(body.projectId || null, String(body.title).trim(), String(body.body || ''), author);
+    const info = db.prepare('INSERT INTO wiki_docs(project_id,title,body,created_by,team_id) VALUES(?,?,?,?,?)')
+      .run(body.projectId || null, String(body.title).trim(), String(body.body || ''), author, teamSel?.id ?? null);
     if (me.role === 'agent' && hasResolvableMagic(body.body || '')) recordRealUse(me.agent.id, 'magic-links');
     const did = Number(info.lastInsertRowid);
-    return send(res, 201, { id: did, ...linkFields(wikiDocPath(did)) });
+    return send(res, 201, { id: did, ...linkFields(wikiDocPath(did)), teamId: teamSel?.id ?? null, team: teamRef(teamSel?.id) });
+  }
+  const wikiDocMatch = /^\/api\/wiki\/docs\/(\d+)$/.exec(p);
+  if (wikiDocMatch && (method === 'PUT' || method === 'PATCH')) {
+    if (!needAny()) return;
+    const doc = db.prepare('SELECT * FROM wiki_docs WHERE id=?').get(Number(wikiDocMatch[1]));
+    if (!doc) return send(res, 404, { error: 'no wiki doc' });
+    const teamSel = parseTeamId(body);
+    if (teamSel?.error) return send(res, 400, { error: teamSel.error });
+    db.prepare("UPDATE wiki_docs SET title=?, body=?, project_id=?, team_id=?, updated_at=datetime('now') WHERE id=?")
+      .run(body.title !== undefined ? String(body.title).trim() || doc.title : doc.title,
+        body.body !== undefined ? String(body.body) : doc.body,
+        body.projectId !== undefined ? (body.projectId || null) : doc.project_id,
+        teamSel ? teamSel.id : doc.team_id, doc.id);
+    const updated = db.prepare('SELECT w.*, pr.name project_name FROM wiki_docs w LEFT JOIN projects pr ON pr.id=w.project_id WHERE w.id=?').get(doc.id);
+    return send(res, 200, { ok: true, doc: withLink(decorateTeam(updated), wikiDocPath(doc.id)) });
   }
   if (p === '/api/wiki/tasks' && method === 'POST') {
     if (!needAdmin()) return;
     if (!body.agentId || !(body.docIds || []).length) return send(res, 400, { error: 'agentId and docIds required' });
-    const info = db.prepare('INSERT INTO wiki_tasks(agent_id,memo) VALUES(?,?)').run(body.agentId, String(body.memo || ''));
+    const teamSel = parseTeamId(body);
+    if (teamSel?.error) return send(res, 400, { error: teamSel.error });
+    const info = db.prepare('INSERT INTO wiki_tasks(agent_id,memo,team_id) VALUES(?,?,?)').run(body.agentId, String(body.memo || ''), teamSel?.id ?? null);
     const taskId = Number(info.lastInsertRowid);
     for (const did of body.docIds) db.prepare('INSERT OR IGNORE INTO wiki_task_docs(task_id,doc_id) VALUES(?,?)').run(taskId, did);
-    return send(res, 201, { id: taskId, ...linkFields(wikiTaskPath(taskId)) });
+    return send(res, 201, { id: taskId, ...linkFields(wikiTaskPath(taskId)), teamId: teamSel?.id ?? null, team: teamRef(teamSel?.id) });
   }
   const wikiTaskMatch = /^\/api\/wiki\/tasks\/(\d+)(\/download|\/done)?$/.exec(p);
   if (wikiTaskMatch) {
@@ -3011,9 +3680,12 @@ async function api(req, res, url) {
   // --- files (자료실) ---
   if (p === '/api/files' && method === 'GET') {
     if (!needAny()) return;
-    return send(res, 200, { files: db.prepare(`SELECT f.id,f.name,f.mime,f.size,f.project_id,f.uploaded_by,f.created_at,f.demo_key,pr.name project_name,pr.demo_key project_demo_key
-      FROM files f LEFT JOIN projects pr ON pr.id=f.project_id ORDER BY f.id DESC`).all()
-        .map(f => withLink(f, filePath(f.id))) });
+    let fileRows = db.prepare(`SELECT f.id,f.name,f.mime,f.size,f.project_id,f.team_id,f.uploaded_by,f.created_at,f.demo_key,f.sync_status,f.flashdrive_synced_at,f.flashdrive_source_path,pr.name project_name,pr.demo_key project_demo_key
+      FROM files f LEFT JOIN projects pr ON pr.id=f.project_id ORDER BY f.id DESC`).all();
+    const teamId = url.searchParams.get('team_id') || url.searchParams.get('teamId');
+    if (teamId) fileRows = fileRows.filter(f => String(f.team_id ?? '') === teamId);
+    return send(res, 200, { flashdrive: flashdrivePublicStatus(),
+      files: fileRows.map(f => withLink(decorateTeam(f), filePath(f.id))) });
   }
   if (p === '/api/files' && method === 'POST') {
     if (!needAny()) return;
@@ -3022,16 +3694,22 @@ async function api(req, res, url) {
     if (buf.length > 10 * 1024 * 1024) return send(res, 413, { error: 'file too large (10MB max)' });
     const stored = crypto.randomBytes(12).toString('hex') + path.extname(String(body.name)).slice(0, 10);
     fs.writeFileSync(path.join(DATA_DIR, 'files', stored), buf);
+    const teamSel = parseTeamId(body);
+    if (teamSel?.error) return send(res, 400, { error: teamSel.error });
     const uploader = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
-    const info = db.prepare('INSERT INTO files(name,stored_name,mime,size,project_id,uploaded_by,uploaded_by_agent_id) VALUES(?,?,?,?,?,?,?)')
+    const syncStatus = flashdriveEnabled() ? 'pending' : 'local';
+    const info = db.prepare('INSERT INTO files(name,stored_name,mime,size,project_id,uploaded_by,uploaded_by_agent_id,team_id,sync_status) VALUES(?,?,?,?,?,?,?,?,?)')
       .run(String(body.name), stored, String(body.mime || 'application/octet-stream'), buf.length,
-           body.projectId || null, uploader, me.role === 'agent' ? me.agent.id : null);
+           body.projectId || null, uploader, me.role === 'agent' ? me.agent.id : null, teamSel?.id ?? null, syncStatus);
     if (me.role === 'agent') {
       recordEvidence(me.agent.id, 'files', 'upload:' + Number(info.lastInsertRowid));
       recordEvidence(me.agent.id, 'autoExecute', 'file-upload:' + Number(info.lastInsertRowid));
     }
     const fid = Number(info.lastInsertRowid);
-    return send(res, 201, { id: fid, ...linkFields(filePath(fid)), size: buf.length });
+    setImmediate(() => flashdriveSyncOnce());
+    return send(res, 201, { id: fid, ...linkFields(filePath(fid)), size: buf.length, syncStatus,
+      flashdrive: { enabled: flashdriveEnabled() },
+      teamId: teamSel?.id ?? null, team: teamRef(teamSel?.id) });
   }
   const fileMatch = /^\/api\/files\/(\d+)\/download$/.exec(p);
   if (fileMatch && method === 'GET') {
@@ -3057,6 +3735,8 @@ async function api(req, res, url) {
     if (status && status !== 'all') rows = rows.filter(r => r.status === status);
     if (kind && kind !== 'all') rows = rows.filter(r => r.kind === kind);
     if (projectId) rows = rows.filter(r => String(r.project_id) === projectId);
+    const teamId = url.searchParams.get('team_id') || url.searchParams.get('teamId');
+    if (teamId) rows = rows.filter(r => String(r.team_id ?? '') === teamId);
     if (q) rows = rows.filter(r => { const v = localizeDemoValue(r, lang); return (v.title + '\n' + v.body).toLowerCase().includes(q); });
     const counts = { unused: 0, used: 0, archived: 0 };
     for (const r of db.prepare('SELECT status, COUNT(*) n FROM deliverables WHERE COALESCE(is_test,0)=0 GROUP BY status').all()) counts[r.status] = r.n;
@@ -3077,11 +3757,13 @@ async function api(req, res, url) {
     let fileId = body.fileId ? Number(body.fileId) : null;
     if (fileId && !db.prepare('SELECT id FROM files WHERE id=?').get(fileId))
       return send(res, 400, { error: 'no file' });
+    const teamSel = parseTeamId(body);
+    if (teamSel?.error) return send(res, 400, { error: teamSel.error });
     const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
-    const info = db.prepare(`INSERT INTO deliverables(title,kind,body,project_id,file_id,source_ref,created_by,created_by_agent_id,is_test,status)
-      VALUES(?,?,?,?,?,?,?,?,?,?)`).run(String(body.title).trim(), kind, String(body.body || ''),
+    const info = db.prepare(`INSERT INTO deliverables(title,kind,body,project_id,file_id,source_ref,created_by,created_by_agent_id,is_test,status,team_id)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(String(body.title).trim(), kind, String(body.body || ''),
       body.projectId || null, fileId, String(body.sourceRef || ''), author,
-      me.role === 'agent' ? me.agent.id : null, isPractice ? 1 : 0, isPractice ? 'archived' : 'unused');
+      me.role === 'agent' ? me.agent.id : null, isPractice ? 1 : 0, isPractice ? 'archived' : 'unused', teamSel?.id ?? null);
     let activated = false;
     if (me.role === 'agent') {
       if (!isPractice) recordEvidence(me.agent.id, 'autoExecute', 'archive:' + Number(info.lastInsertRowid));
@@ -3091,6 +3773,7 @@ async function api(req, res, url) {
     }
     const newId = Number(info.lastInsertRowid);
     return send(res, 201, { id: newId, activated, ...linkFields(archivePath(newId)), isTest: isPractice,
+      teamId: teamSel?.id ?? null, team: teamRef(teamSel?.id),
       agent: me.role === 'agent' ? agentView(db.prepare('SELECT * FROM agents WHERE id=?').get(me.agent.id)) : undefined });
   }
   const archiveMatch = /^\/api\/archive\/(\d+)$/.exec(p);
@@ -3103,8 +3786,14 @@ async function api(req, res, url) {
       return send(res, 200, { item: deliverableView(cur), backlinks: backlinksFor('archive', did) });
     }
     if (method === 'PUT' || method === 'PATCH') {
-      if (!needAdmin()) return; // status changes and edits are the admin's call
       if (!cur) return send(res, 404, { error: 'no deliverable' });
+      // Status changes and edits are the admin's call; an agent may only
+      // retag the team on an archive item.
+      const teamOnly = Object.keys(body).every(k => ['teamId', 'team_id'].includes(k));
+      if (me?.role !== 'admin' && !(teamOnly && me?.role === 'agent' && me.agent.status === 'active'))
+        return send(res, 401, { error: 'admin only' });
+      const teamSel = parseTeamId(body);
+      if (teamSel?.error) return send(res, 400, { error: teamSel.error });
       const status = DELIVERABLE_STATUSES.includes(body.status) ? body.status : cur.status;
       const kind = DELIVERABLE_KINDS.includes(body.kind) ? body.kind : cur.kind;
       let fileId = body.fileId !== undefined ? (body.fileId ? Number(body.fileId) : null) : cur.file_id;
@@ -3116,7 +3805,7 @@ async function api(req, res, url) {
         !demoFieldUnchanged(cur.demo_key, 'body', String(body.body), cur);
       const demoEdited = titleEdited || bodyEdited;
       db.prepare(`UPDATE deliverables SET title=?, kind=?, body=?, status=?, project_id=?, file_id=?,
-        source_ref=?, used_at=?, demo_key=?, updated_at=datetime('now') WHERE id=?`).run(
+        source_ref=?, used_at=?, demo_key=?, team_id=?, updated_at=datetime('now') WHERE id=?`).run(
         body.title !== undefined && (!cur.demo_key || titleEdited) ? String(body.title).trim() || cur.title : cur.title,
         kind,
         body.body !== undefined && (!cur.demo_key || bodyEdited) ? String(body.body) : cur.body,
@@ -3126,6 +3815,7 @@ async function api(req, res, url) {
         body.sourceRef !== undefined ? String(body.sourceRef) : cur.source_ref,
         status === 'used' && cur.status !== 'used' ? nowIso() : cur.used_at,
         demoEdited ? null : cur.demo_key,
+        teamSel ? teamSel.id : cur.team_id,
         did);
       return send(res, 200, { item: deliverableView(db.prepare('SELECT * FROM deliverables WHERE id=?').get(did)) });
     }
@@ -3295,7 +3985,7 @@ async function api(req, res, url) {
     // Pending agents only get the onboarding-level summary; the full board
     // (notices, decisions, meetings, wiki) opens after pairing completes.
     const canSeeBoard = me.role === 'admin' || me.agent.status === 'active';
-    let projects = [], notices = [], decisionThreads = [], upcomingMeetings = [];
+    let projects = [], notices = [], decisionThreads = [], upcomingMeetings = [], teamSummaries = [];
     let wikiCounts = { fresh: 0, assigned: 0, done: 0 };
     if (canSeeBoard) {
       projects = db.prepare(`SELECT pr.*,
@@ -3319,6 +4009,12 @@ async function api(req, res, url) {
       const meetRows = db.prepare(`SELECT * FROM meetings WHERE ended_at IS NULL
         ORDER BY meeting_at LIMIT 5`).all();
       upcomingMeetings = meetRows.map(m => meetingView(m, me));
+      teamSummaries = teamsView().map(team => ({
+        id: team.id, name: team.name, approval: team.approval, leader: team.leader,
+        memberCount: team.memberCount,
+        activeThreads: db.prepare("SELECT COUNT(*) n FROM threads WHERE team_id=? AND status='active'").get(team.id).n,
+        decisionPending: db.prepare("SELECT COUNT(*) n FROM threads WHERE team_id=? AND decision_pending=1 AND status!='archived'").get(team.id).n,
+        path: team.path, url: team.url }));
       wikiCounts = {
         fresh: db.prepare(`SELECT COUNT(*) n FROM wiki_docs w WHERE w.status='new' AND NOT EXISTS
           (SELECT 1 FROM wiki_task_docs td JOIN wiki_tasks wt ON wt.id=td.task_id
@@ -3328,7 +4024,7 @@ async function api(req, res, url) {
         done: db.prepare("SELECT COUNT(*) n FROM wiki_docs WHERE status='done'").get().n,
       };
     }
-    return send(res, 200, { agents, recent: recent.map(decorateEntry), projects, notices, decisionThreads: attachThreadAssignees(decisionThreads), upcomingMeetings, wikiCounts,
+    return send(res, 200, { agents, recent: recent.map(decorateEntry), projects, notices, decisionThreads: attachThreadAssignees(decisionThreads), upcomingMeetings, wikiCounts, teamSummaries,
       counts: { agents: agents.length, broken: agents.filter(a => a.broken).length,
         pendingAgents: agents.filter(a => a.status === 'pending').length,
         decisionPending: db.prepare("SELECT COUNT(*) n FROM threads WHERE decision_pending=1 AND status!='archived'").get().n,
@@ -3537,3 +4233,5 @@ const server = http.createServer(async (req, res) => {
   }
 });
 server.listen(PORT, () => console.log(`[agentyr] http://localhost:${PORT}  data=${DATA_DIR}`));
+setInterval(() => flashdriveSyncOnce(), 30000).unref();
+setTimeout(() => flashdriveSyncOnce(), 5000).unref();
